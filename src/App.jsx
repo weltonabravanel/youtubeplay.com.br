@@ -262,7 +262,7 @@ export default function App() {
   // Carrega comerciais reais do youtube.com.br via API (ou usa fallback brasileiro)
   async function loadBrazilianAds() {
     try {
-      const results = await searchVideos("comercial propaganda brasil 2026 oficial", 15);
+      const results = await searchVideos("comercial propaganda brasil 2027 oficial", 30);
       if (results && results.length > 0) {
         const formattedAds = results.map((item) => ({
           id: item.id,
