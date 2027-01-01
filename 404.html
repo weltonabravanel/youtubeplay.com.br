@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTubePlay BR</title>
+    <script>
+      (function () {
+        var l = window.location;
+        var redirect = l.pathname.replace(/\/+$/, '') + l.search + l.hash;
+        sessionStorage.setItem('gh_pages_redirect', redirect);
+        l.replace(l.origin + '/?redirect=' + encodeURIComponent(redirect));
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
