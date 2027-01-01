@@ -11,6 +11,13 @@ export const API_KEYS = [
   "AIzaSyCQn44SVpCDhIPYCcp9taUcXi_15pOEl8Y", // Chave 8
   "AIzaSyDAs6T312GBSnbikTMvJ2439Qm547j5jjs", // Chave 9
   "AIzaSyDNBQsVh1Btc59FJ2OvgEWBeYocRTCWDI4", // Chave 10
+  "AIzaSyAN0gB72ujHn9JQEgDzg5KJ1EmeapxYgM4", // Chave 11
+  "AIzaSyBmvYzWt2NIbygjftD7Go1GYTBIErIXLZg", // Chave 12
+  "AIzaSyBb8gP769YmE0H1oDs1toEyfAoGAY0Vxh0", // Chave 13
+   "AIzaSyCUrCWVnJeYU02P6oLcVSmkAuE-hRu3ZnU", // Chave 14
+   "AIzaSyBugI7tr7CT059kD1ujVKvcWw46PCGy2_w", // Chave 15
+   "AIzaSyA76TjdWx_g4wy7fBiajHYQZccsJ54HwLI", // Chave 16
+    "AIzaSyB8TtgZ6S9Pjwh2Nn3DjthvoETYmz3GxrU", // Chave 17
 ];
 
 const MAX_KEYS = 10;
