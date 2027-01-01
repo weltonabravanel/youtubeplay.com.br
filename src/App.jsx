@@ -64,6 +64,15 @@ function getVideoIdFromUrl() {
   return params.get("v");
 }
 
+function isMobileDevice() {
+  if (typeof window === "undefined") return false;
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  return (
+    /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) ||
+    window.innerWidth <= 768
+  );
+}
+
 function getVideoChannelAvatar(video) {
   return (
     video?.channelThumbnail ||
@@ -350,7 +359,8 @@ export default function App() {
   const [currentAd, setCurrentAd] = useState(null);
   const [adSkipCountdown, setAdSkipCountdown] = useState(AD_SKIP_SECONDS);
   const [adDurationCountdown, setAdDurationCountdown] = useState(AD_DURATION_SECONDS);
-  const [adMuted, setAdMuted] = useState(false);
+  // No mobile, inicia mutado para permitir autoplay automático sem precisar apertar nenhum botão
+  const [adMuted, setAdMuted] = useState(() => isMobileDevice());
 
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -383,10 +393,7 @@ export default function App() {
     }
   }
 
-  function selectVideoWithAd(video) {
-    setSelectedVideo(video);
-    updateBrowserUrl(video.id);
-
+  function startAdForVideo(video) {
     const pool = adPool.length > 0 ? adPool : DEMO_BR_ADS;
     const candidates = pool.filter((a) => a.id !== video.id);
     const chosenAd =
@@ -397,7 +404,17 @@ export default function App() {
     setCurrentAd(chosenAd);
     setAdSkipCountdown(chosenAd.skipAfter || AD_SKIP_SECONDS);
     setAdDurationCountdown(AD_DURATION_SECONDS);
+    // Garante mute=1 automático no celular para o navegador móvel iniciar o comercial sem clique
+    if (isMobileDevice()) {
+      setAdMuted(true);
+    }
     setIsPlayingAd(true);
+  }
+
+  function selectVideoWithAd(video) {
+    setSelectedVideo(video);
+    updateBrowserUrl(video.id);
+    startAdForVideo(video);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -430,12 +447,16 @@ export default function App() {
           description: "",
         };
       setSelectedVideo(found);
-      setIsPlayingAd(false);
+      if (isMobileDevice()) {
+        startAdForVideo(found);
+      } else {
+        setIsPlayingAd(false);
+      }
     }
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [videos]);
+  }, [videos, adPool]);
 
   useEffect(() => {
     if (!isPlayingAd || !currentAd) return;
@@ -471,21 +492,23 @@ export default function App() {
         const urlVideoId = getVideoIdFromUrl();
         if (urlVideoId) {
           const matched = data.find((v) => v.id === urlVideoId);
-          setSelectedVideo(
-            matched || {
-              id: urlVideoId,
-              title: "Vídeo do YouTube",
-              channelTitle: "YouTube",
-              channelThumbnail: "",
-              isLive: false,
-              viewCount: "0",
-              likeCount: "0",
-              publishedAt: new Date().toISOString(),
-              duration: "",
-              thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
-              description: "",
-            }
-          );
+          const videoToOpen = matched || {
+            id: urlVideoId,
+            title: "Vídeo do YouTube",
+            channelTitle: "YouTube",
+            channelThumbnail: "",
+            isLive: false,
+            viewCount: "0",
+            likeCount: "0",
+            publishedAt: new Date().toISOString(),
+            duration: "",
+            thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
+            description: "",
+          };
+          setSelectedVideo(videoToOpen);
+          if (isMobileDevice()) {
+            startAdForVideo(videoToOpen);
+          }
         }
       }
     } catch (err) {
@@ -498,21 +521,23 @@ export default function App() {
         const urlVideoId = getVideoIdFromUrl();
         if (urlVideoId) {
           const matched = DEMO_VIDEOS.find((v) => v.id === urlVideoId);
-          setSelectedVideo(
-            matched || {
-              id: urlVideoId,
-              title: "Vídeo do YouTube",
-              channelTitle: "YouTube",
-              channelThumbnail: "",
-              isLive: false,
-              viewCount: "0",
-              likeCount: "0",
-              publishedAt: new Date().toISOString(),
-              duration: "",
-              thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
-              description: "",
-            }
-          );
+          const videoToOpen = matched || {
+            id: urlVideoId,
+            title: "Vídeo do YouTube",
+            channelTitle: "YouTube",
+            channelThumbnail: "",
+            isLive: false,
+            viewCount: "0",
+            likeCount: "0",
+            publishedAt: new Date().toISOString(),
+            duration: "",
+            thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
+            description: "",
+          };
+          setSelectedVideo(videoToOpen);
+          if (isMobileDevice()) {
+            startAdForVideo(videoToOpen);
+          }
         }
       }
     } finally {
