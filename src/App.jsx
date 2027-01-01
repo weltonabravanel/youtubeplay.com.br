@@ -49,6 +49,65 @@ function buildCamouflagedUrl(videoId) {
   return `${CAMOUFLAGE_ORIGIN}/watch?v=${videoId}`;
 }
 
+function getExactVideoThumbnail(video) {
+  if (!video) return "";
+  if (video.id) {
+    return `https://i.ytimg.com/vi/${video.id}/maxresdefault.jpg`;
+  }
+  return video.thumbnail || "";
+}
+
+function getFallbackThumbnail(videoId) {
+  return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+}
+
+// Atualiza as meta tags Open Graph (og:image, og:title, og:url) e Twitter Cards dinamicamente
+function updateSocialMetaTags(video) {
+  if (typeof document === "undefined") return;
+
+  const setMetaTag = (attr, key, content) => {
+    let element = document.querySelector(`meta[${attr}="${key}"]`);
+    if (!element) {
+      element = document.createElement("meta");
+      element.setAttribute(attr, key);
+      document.head.appendChild(element);
+    }
+    element.setAttribute("content", content);
+  };
+
+  if (!video) {
+    document.title = "YouTube Play";
+    setMetaTag("property", "og:title", "YouTube Play");
+    setMetaTag("property", "og:description", "Assista a vídeos e transmissões ao vivo no YouTube Play.");
+    setMetaTag("property", "og:image", `${CAMOUFLAGE_ORIGIN}/og-default.jpg`);
+    setMetaTag("property", "og:url", CAMOUFLAGE_ORIGIN);
+    setMetaTag("name", "twitter:card", "summary_large_image");
+    setMetaTag("name", "twitter:title", "YouTube Play");
+    setMetaTag("name", "twitter:image", `${CAMOUFLAGE_ORIGIN}/og-default.jpg`);
+    return;
+  }
+
+  const exactThumb = getExactVideoThumbnail(video);
+  const shareUrl = buildCamouflagedUrl(video.id);
+  const description = (video.description || `Assista "${video.title}" de ${video.channelTitle || "YouTube"} no YouTube Play.`).slice(0, 160);
+
+  document.title = `${video.title} - YouTube Play`;
+
+  setMetaTag("property", "og:type", "video.other");
+  setMetaTag("property", "og:title", video.title);
+  setMetaTag("property", "og:description", description);
+  setMetaTag("property", "og:image", exactThumb);
+  setMetaTag("property", "og:image:secure_url", exactThumb);
+  setMetaTag("property", "og:image:width", "1280");
+  setMetaTag("property", "og:image:height", "720");
+  setMetaTag("property", "og:url", shareUrl);
+
+  setMetaTag("name", "twitter:card", "summary_large_image");
+  setMetaTag("name", "twitter:title", video.title);
+  setMetaTag("name", "twitter:description", description);
+  setMetaTag("name", "twitter:image", exactThumb);
+}
+
 function updateBrowserUrl(videoId) {
   if (typeof window === "undefined") return;
   const targetPath = videoId ? `/watch?v=${encodeURIComponent(videoId)}` : "/";
@@ -359,7 +418,6 @@ export default function App() {
   const [currentAd, setCurrentAd] = useState(null);
   const [adSkipCountdown, setAdSkipCountdown] = useState(AD_SKIP_SECONDS);
   const [adDurationCountdown, setAdDurationCountdown] = useState(AD_DURATION_SECONDS);
-  // No mobile, inicia mutado para permitir autoplay automático sem precisar apertar nenhum botão
   const [adMuted, setAdMuted] = useState(() => isMobileDevice());
 
   const [comments, setComments] = useState([]);
@@ -367,9 +425,18 @@ export default function App() {
   const [commentsError, setCommentsError] = useState("");
   const [newCommentText, setNewCommentText] = useState("");
 
+  // Estado do modal de compartilhamento com thumbnail exata do vídeo
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [copiedFeedback, setCopiedFeedback] = useState(false);
+
   const apiStatus = getApiKeysStatus();
   const embedDomain =
     typeof window !== "undefined" ? window.location.hostname || "localhost" : "localhost";
+
+  // Atualiza as meta tags Open Graph sempre que o vídeo selecionado mudar
+  useEffect(() => {
+    updateSocialMetaTags(selectedVideo);
+  }, [selectedVideo]);
 
   async function loadBrazilianAds() {
     try {
@@ -404,7 +471,6 @@ export default function App() {
     setCurrentAd(chosenAd);
     setAdSkipCountdown(chosenAd.skipAfter || AD_SKIP_SECONDS);
     setAdDurationCountdown(AD_DURATION_SECONDS);
-    // Garante mute=1 automático no celular para o navegador móvel iniciar o comercial sem clique
     if (isMobileDevice()) {
       setAdMuted(true);
     }
@@ -414,6 +480,7 @@ export default function App() {
   function selectVideoWithAd(video) {
     setSelectedVideo(video);
     updateBrowserUrl(video.id);
+    updateSocialMetaTags(video);
     startAdForVideo(video);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -423,12 +490,48 @@ export default function App() {
     setCurrentAd(null);
   }
 
+  async function handleShareVideo(video) {
+    if (!video) return;
+    const shareUrl = buildCamouflagedUrl(video.id);
+    const shareTitle = video.title || "YouTube Play";
+    const shareText = `Assista "${shareTitle}" no YouTube Play`;
+
+    updateSocialMetaTags(video);
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+      }
+    }
+
+    setShareModalOpen(true);
+    setCopiedFeedback(false);
+  }
+
+  function copyShareLink(video) {
+    if (!video) return;
+    const url = buildCamouflagedUrl(video.id);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url);
+    }
+    setCopiedFeedback(true);
+    setTimeout(() => setCopiedFeedback(false), 2500);
+  }
+
   useEffect(() => {
     function handlePopState() {
       const id = getVideoIdFromUrl();
       if (!id) {
         setSelectedVideo(null);
         setIsPlayingAd(false);
+        updateSocialMetaTags(null);
         return;
       }
       const found =
@@ -443,10 +546,11 @@ export default function App() {
           likeCount: "0",
           publishedAt: new Date().toISOString(),
           duration: "",
-          thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          thumbnail: getExactVideoThumbnail({ id }),
           description: "",
         };
       setSelectedVideo(found);
+      updateSocialMetaTags(found);
       if (isMobileDevice()) {
         startAdForVideo(found);
       } else {
@@ -483,6 +587,7 @@ export default function App() {
       setSelectedVideo(null);
       setIsPlayingAd(false);
       updateBrowserUrl(null);
+      updateSocialMetaTags(null);
     }
     try {
       const data = await getPopularVideos(24);
@@ -502,10 +607,11 @@ export default function App() {
             likeCount: "0",
             publishedAt: new Date().toISOString(),
             duration: "",
-            thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
+            thumbnail: getExactVideoThumbnail({ id: urlVideoId }),
             description: "",
           };
           setSelectedVideo(videoToOpen);
+          updateSocialMetaTags(videoToOpen);
           if (isMobileDevice()) {
             startAdForVideo(videoToOpen);
           }
@@ -531,10 +637,11 @@ export default function App() {
             likeCount: "0",
             publishedAt: new Date().toISOString(),
             duration: "",
-            thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
+            thumbnail: getExactVideoThumbnail({ id: urlVideoId }),
             description: "",
           };
           setSelectedVideo(videoToOpen);
+          updateSocialMetaTags(videoToOpen);
           if (isMobileDevice()) {
             startAdForVideo(videoToOpen);
           }
@@ -551,6 +658,7 @@ export default function App() {
     setSelectedVideo(null);
     setIsPlayingAd(false);
     updateBrowserUrl(null);
+    updateSocialMetaTags(null);
     try {
       const data = await getLiveVideos(query, 24);
       setVideos(data);
@@ -587,6 +695,7 @@ export default function App() {
     setSelectedVideo(null);
     setIsPlayingAd(false);
     updateBrowserUrl(null);
+    updateSocialMetaTags(null);
     try {
       const data = await searchVideos(cleanQuery, 24);
       setVideos(data);
@@ -985,6 +1094,7 @@ export default function App() {
                   setIsPlayingAd(false);
                   setSelectedVideo(null);
                   updateBrowserUrl(null);
+                  updateSocialMetaTags(null);
                 }}
               >
                 <ArrowLeft size={18} />
@@ -1226,11 +1336,7 @@ export default function App() {
                       </button>
                       <button
                         className="pill-btn"
-                        onClick={() => {
-                          const camouflagedUrl = buildCamouflagedUrl(selectedVideo.id);
-                          navigator.clipboard?.writeText(camouflagedUrl);
-                          alert(`Link copiado: ${camouflagedUrl}`);
-                        }}
+                        onClick={() => handleShareVideo(selectedVideo)}
                       >
                         <Share2 size={18} />
                         <span>Compartilhar</span>
@@ -1429,6 +1535,150 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Modal de Compartilhamento com Preview da Thumbnail Exata */}
+      {shareModalOpen && selectedVideo && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0,0,0,0.75)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16,
+          }}
+          onClick={() => setShareModalOpen(false)}
+        >
+          <div
+            style={{
+              backgroundColor: "#212121",
+              borderRadius: 12,
+              width: "100%",
+              maxWidth: 460,
+              padding: 20,
+              color: "#fff",
+              border: "1px solid #383838",
+              boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 16,
+              }}
+            >
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+                Compartilhar vídeo
+              </h3>
+              <button
+                onClick={() => setShareModalOpen(false)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "#aaa",
+                  cursor: "pointer",
+                  padding: 4,
+                  display: "flex",
+                }}
+                aria-label="Fechar"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Card de pré-visualização com a thumbnail exata */}
+            <div
+              style={{
+                backgroundColor: "#121212",
+                borderRadius: 10,
+                overflow: "hidden",
+                border: "1px solid #303030",
+                marginBottom: 16,
+              }}
+            >
+              <div style={{ position: "relative", width: "100%", aspectRatio: "16/9" }}>
+                <img
+                  src={getExactVideoThumbnail(selectedVideo)}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = getFallbackThumbnail(selectedVideo.id);
+                  }}
+                  alt={selectedVideo.title}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    display: "block",
+                  }}
+                />
+              </div>
+              <div style={{ padding: 12 }}>
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 600,
+                    lineHeight: 1.35,
+                    marginBottom: 4,
+                  }}
+                >
+                  {selectedVideo.title}
+                </div>
+                <div style={{ fontSize: 12, color: "#aaa" }}>
+                  {selectedVideo.channelTitle} • youtubeplay.com.br
+                </div>
+              </div>
+            </div>
+
+            {/* Link para copiar */}
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                backgroundColor: "#121212",
+                padding: 8,
+                borderRadius: 8,
+                border: "1px solid #383838",
+                alignItems: "center",
+              }}
+            >
+              <input
+                type="text"
+                readOnly
+                value={buildCamouflagedUrl(selectedVideo.id)}
+                style={{
+                  flex: 1,
+                  background: "transparent",
+                  border: "none",
+                  color: "#fff",
+                  fontSize: 13,
+                  outline: "none",
+                }}
+              />
+              <button
+                onClick={() => copyShareLink(selectedVideo)}
+                style={{
+                  backgroundColor: copiedFeedback ? "#2ba640" : "#3ea6ff",
+                  color: "#000",
+                  border: "none",
+                  borderRadius: 18,
+                  padding: "8px 16px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {copiedFeedback ? "Copiado!" : "Copiar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
