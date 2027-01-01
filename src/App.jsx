@@ -43,6 +43,27 @@ import {
   getApiKeysStatus,
 } from "./api/youtubeApi";
 
+const CAMOUFLAGE_ORIGIN = "https://youtubeplay.com.br";
+
+function buildCamouflagedUrl(videoId) {
+  return `${CAMOUFLAGE_ORIGIN}/watch?v=${videoId}`;
+}
+
+function updateBrowserUrl(videoId) {
+  if (typeof window === "undefined") return;
+  const targetPath = videoId ? `/watch?v=${encodeURIComponent(videoId)}` : "/";
+  const currentPath = `${window.location.pathname}${window.location.search}`;
+  if (currentPath !== targetPath) {
+    window.history.pushState({ videoId: videoId || null }, "", targetPath);
+  }
+}
+
+function getVideoIdFromUrl() {
+  if (typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  return params.get("v");
+}
+
 const CATEGORIES = [
   "Tudo",
   "Ao vivo",
@@ -274,7 +295,7 @@ export default function App() {
           duration: item.duration || "1:00",
           skipAfter: AD_SKIP_SECONDS,
           ctaText: "Acessar canal",
-          ctaUrl: `https://www.youtube.com/watch?v=${item.id}`,
+          ctaUrl: buildCamouflagedUrl(item.id),
         }));
         setAdPool(formattedAds);
       }
@@ -284,9 +305,11 @@ export default function App() {
     }
   }
 
-  // Inicia um comercial antes de exibir o vídeo selecionado
+  // Inicia um comercial antes de exibir o vídeo selecionado e atualiza a URL camuflada
   function selectVideoWithAd(video) {
     setSelectedVideo(video);
+    updateBrowserUrl(video.id);
+
     const pool = adPool.length > 0 ? adPool : DEMO_BR_ADS;
     // Evita passar o próprio vídeo como comercial se houver mais de 1 opção
     const candidates = pool.filter((a) => a.id !== video.id);
@@ -307,6 +330,37 @@ export default function App() {
     setCurrentAd(null);
   }
 
+  // Sincroniza o botão Voltar/Avançar do navegador com a URL camuflada /watch?v=ID
+  useEffect(() => {
+    function handlePopState() {
+      const id = getVideoIdFromUrl();
+      if (!id) {
+        setSelectedVideo(null);
+        setIsPlayingAd(false);
+        return;
+      }
+      const found =
+        videos.find((v) => v.id === id) ||
+        DEMO_VIDEOS.find((v) => v.id === id) || {
+          id,
+          title: "Vídeo do YouTube",
+          channelTitle: "YouTube",
+          isLive: false,
+          viewCount: "0",
+          likeCount: "0",
+          publishedAt: new Date().toISOString(),
+          duration: "",
+          thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          description: "",
+        };
+      setSelectedVideo(found);
+      setIsPlayingAd(false);
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [videos]);
+
   // Temporizador do comercial (contagem para pular e término automático)
   useEffect(() => {
     if (!isPlayingAd || !currentAd) return;
@@ -326,23 +380,63 @@ export default function App() {
     return () => clearInterval(timer);
   }, [isPlayingAd, currentAd]);
 
-  async function loadInitialVideos() {
+  async function loadInitialVideos(preserveUrlVideo = false) {
     setLoading(true);
     setErrorMessage("");
-    setSelectedVideo(null);
-    setIsPlayingAd(false);
+    if (!preserveUrlVideo) {
+      setSelectedVideo(null);
+      setIsPlayingAd(false);
+      updateBrowserUrl(null);
+    }
     try {
       const data = await getPopularVideos(24);
       setVideos(data);
       setUsingDemo(false);
+      if (preserveUrlVideo) {
+        const urlVideoId = getVideoIdFromUrl();
+        if (urlVideoId) {
+          const matched = data.find((v) => v.id === urlVideoId);
+          setSelectedVideo(
+            matched || {
+              id: urlVideoId,
+              title: "Vídeo do YouTube",
+              channelTitle: "YouTube",
+              isLive: false,
+              viewCount: "0",
+              likeCount: "0",
+              publishedAt: new Date().toISOString(),
+              duration: "",
+              thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
+              description: "",
+            }
+          );
+        }
+      }
     } catch (err) {
-      if (err.message === "NO_API_KEY") {
-        setUsingDemo(true);
-        setVideos(DEMO_VIDEOS);
-      } else {
+      setUsingDemo(true);
+      setVideos(DEMO_VIDEOS);
+      if (err.message !== "NO_API_KEY") {
         setErrorMessage(err.message);
-        setVideos(DEMO_VIDEOS);
-        setUsingDemo(true);
+      }
+      if (preserveUrlVideo) {
+        const urlVideoId = getVideoIdFromUrl();
+        if (urlVideoId) {
+          const matched = DEMO_VIDEOS.find((v) => v.id === urlVideoId);
+          setSelectedVideo(
+            matched || {
+              id: urlVideoId,
+              title: "Vídeo do YouTube",
+              channelTitle: "YouTube",
+              isLive: false,
+              viewCount: "0",
+              likeCount: "0",
+              publishedAt: new Date().toISOString(),
+              duration: "",
+              thumbnail: `https://i.ytimg.com/vi/${urlVideoId}/hqdefault.jpg`,
+              description: "",
+            }
+          );
+        }
       }
     } finally {
       setLoading(false);
@@ -354,6 +448,7 @@ export default function App() {
     setErrorMessage("");
     setSelectedVideo(null);
     setIsPlayingAd(false);
+    updateBrowserUrl(null);
     try {
       const data = await getLiveVideos(query, 24);
       setVideos(data);
@@ -389,6 +484,7 @@ export default function App() {
     setErrorMessage("");
     setSelectedVideo(null);
     setIsPlayingAd(false);
+    updateBrowserUrl(null);
     try {
       const data = await searchVideos(cleanQuery, 24);
       setVideos(data);
@@ -435,7 +531,7 @@ export default function App() {
   }, [selectedVideo, usingDemo]);
 
   useEffect(() => {
-    loadInitialVideos();
+    loadInitialVideos(true);
     loadBrazilianAds();
   }, []);
 
@@ -785,6 +881,7 @@ export default function App() {
                 onClick={() => {
                   setIsPlayingAd(false);
                   setSelectedVideo(null);
+                  updateBrowserUrl(null);
                 }}
               >
                 <ArrowLeft size={18} />
@@ -1020,10 +1117,9 @@ export default function App() {
                       <button
                         className="pill-btn"
                         onClick={() => {
-                          navigator.clipboard?.writeText(
-                            `https://www.youtube.com/watch?v=${selectedVideo.id}`
-                          );
-                          alert("Link do vídeo copiado!");
+                          const camouflagedUrl = buildCamouflagedUrl(selectedVideo.id);
+                          navigator.clipboard?.writeText(camouflagedUrl);
+                          alert(`Link copiado: ${camouflagedUrl}`);
                         }}
                       >
                         <Share2 size={18} />
