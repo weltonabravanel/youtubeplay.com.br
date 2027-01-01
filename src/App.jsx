@@ -29,6 +29,9 @@ import {
   ShoppingBag,
   Clapperboard,
   Lightbulb,
+  SkipForward,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import {
   getPopularVideos,
@@ -57,6 +60,37 @@ const CATEGORIES = [
   "Enviados recentemente",
   "Assistidos",
   "Novidades para você",
+];
+
+// Comerciais brasileiros reais do YouTube.com.br (fallback caso a API não esteja configurada)
+const DEMO_BR_ADS = [
+  {
+    id: "M7lc1UVf-VE",
+    title: "YouTube Brasil - Conheça os Recursos para Criadores",
+    channelTitle: "YouTube Brasil",
+    duration: "0:30",
+    skipAfter: 5,
+    ctaText: "Saiba mais",
+    ctaUrl: "https://www.youtube.com/intl/pt-BR/creators/",
+  },
+  {
+    id: "ScMzIvxBSi4",
+    title: "Anúncio Oficial - Ofertas Exclusivas no Brasil",
+    channelTitle: "Comercial BR",
+    duration: "0:15",
+    skipAfter: 5,
+    ctaText: "Ver oferta",
+    ctaUrl: "https://www.youtube.com.br",
+  },
+  {
+    id: "YE7VzlLtp-4",
+    title: "Campanha Oficial em Alta no YouTube Brasil",
+    channelTitle: "Blender Foundation",
+    duration: "0:20",
+    skipAfter: 5,
+    ctaText: "Visitar site",
+    ctaUrl: "https://www.youtube.com.br",
+  },
 ];
 
 // Lives reais e demonstração caso nenhuma chave da API esteja configurada
@@ -208,6 +242,14 @@ export default function App() {
   const [usingDemo, setUsingDemo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Estado dos comerciais (Pre-roll Ads do youtube.com.br)
+  const [adPool, setAdPool] = useState(DEMO_BR_ADS);
+  const [isPlayingAd, setIsPlayingAd] = useState(false);
+  const [currentAd, setCurrentAd] = useState(null);
+  const [adSkipCountdown, setAdSkipCountdown] = useState(5);
+  const [adDurationCountdown, setAdDurationCountdown] = useState(15);
+  const [adMuted, setAdMuted] = useState(false);
+
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState("");
@@ -217,10 +259,75 @@ export default function App() {
   const embedDomain =
     typeof window !== "undefined" ? window.location.hostname || "localhost" : "localhost";
 
+  // Carrega comerciais reais do youtube.com.br via API (ou usa fallback brasileiro)
+  async function loadBrazilianAds() {
+    try {
+      const results = await searchVideos("comercial propaganda brasil 2026 oficial", 15);
+      if (results && results.length > 0) {
+        const formattedAds = results.map((item) => ({
+          id: item.id,
+          title: item.title,
+          channelTitle: item.channelTitle || "Anunciante YouTube BR",
+          duration: item.duration || "0:30",
+          skipAfter: 5,
+          ctaText: "Acessar canal",
+          ctaUrl: `https://www.youtube.com/watch?v=${item.id}`,
+        }));
+        setAdPool(formattedAds);
+      }
+    } catch {
+      // Mantém comerciais de demonstração brasileiros caso não haja chave API
+      setAdPool(DEMO_BR_ADS);
+    }
+  }
+
+  // Inicia um comercial antes de exibir o vídeo selecionado
+  function selectVideoWithAd(video) {
+    setSelectedVideo(video);
+    const pool = adPool.length > 0 ? adPool : DEMO_BR_ADS;
+    // Evita passar o próprio vídeo como comercial se houver mais de 1 opção
+    const candidates = pool.filter((a) => a.id !== video.id);
+    const chosenAd =
+      candidates.length > 0
+        ? candidates[Math.floor(Math.random() * candidates.length)]
+        : pool[0];
+
+    setCurrentAd(chosenAd);
+    setAdSkipCountdown(chosenAd.skipAfter || 5);
+    setAdDurationCountdown(15);
+    setIsPlayingAd(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function skipAd() {
+    setIsPlayingAd(false);
+    setCurrentAd(null);
+  }
+
+  // Temporizador do comercial (contagem para pular e término automático)
+  useEffect(() => {
+    if (!isPlayingAd || !currentAd) return;
+
+    const timer = setInterval(() => {
+      setAdSkipCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      setAdDurationCountdown((prev) => {
+        if (prev <= 1) {
+          setIsPlayingAd(false);
+          setCurrentAd(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isPlayingAd, currentAd]);
+
   async function loadInitialVideos() {
     setLoading(true);
     setErrorMessage("");
     setSelectedVideo(null);
+    setIsPlayingAd(false);
     try {
       const data = await getPopularVideos(24);
       setVideos(data);
@@ -243,6 +350,7 @@ export default function App() {
     setLoading(true);
     setErrorMessage("");
     setSelectedVideo(null);
+    setIsPlayingAd(false);
     try {
       const data = await getLiveVideos(query, 24);
       setVideos(data);
@@ -277,6 +385,7 @@ export default function App() {
     setLoading(true);
     setErrorMessage("");
     setSelectedVideo(null);
+    setIsPlayingAd(false);
     try {
       const data = await searchVideos(cleanQuery, 24);
       setVideos(data);
@@ -324,6 +433,7 @@ export default function App() {
 
   useEffect(() => {
     loadInitialVideos();
+    loadBrazilianAds();
   }, []);
 
   function onSubmitSearch(e) {
@@ -365,10 +475,7 @@ export default function App() {
       <div
         key={video.id}
         className="video-card"
-        onClick={() => {
-          setSelectedVideo(video);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        onClick={() => selectVideoWithAd(video)}
       >
         <div className="thumbnail-wrapper">
           <img
@@ -672,7 +779,10 @@ export default function App() {
               <button
                 className="pill-btn"
                 style={{ marginTop: 12 }}
-                onClick={() => setSelectedVideo(null)}
+                onClick={() => {
+                  setIsPlayingAd(false);
+                  setSelectedVideo(null);
+                }}
               >
                 <ArrowLeft size={18} />
                 Voltar aos vídeos
@@ -680,13 +790,189 @@ export default function App() {
 
               <div className="watch-layout">
                 <div>
-                  <div className="player-container">
-                    <iframe
-                      src={`https://www.youtube.com/embed/${selectedVideo.id}?autoplay=1&rel=0&playsinline=1`}
-                      title={selectedVideo.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    ></iframe>
+                  <div
+                    className="player-container"
+                    style={{ position: "relative", overflow: "hidden" }}
+                  >
+                    {isPlayingAd && currentAd ? (
+                      <>
+                        <iframe
+                          key={`ad-${currentAd.id}`}
+                          src={`https://www.youtube.com/embed/${currentAd.id}?autoplay=1&controls=0&rel=0&playsinline=1&mute=${adMuted ? 1 : 0}`}
+                          title={`Anúncio: ${currentAd.title}`}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        ></iframe>
+
+                        {/* OVERLAY DE COMERCIAL ESTILO YOUTUBE.COM.BR */}
+                        <div
+                          style={{
+                            position: "absolute",
+                            inset: 0,
+                            pointerEvents: "none",
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "space-between",
+                            padding: 16,
+                            background:
+                              "linear-gradient(to top, rgba(0,0,0,0.65) 0%, transparent 30%, transparent 80%, rgba(0,0,0,0.4) 100%)",
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "flex-start",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 8,
+                                background: "rgba(0,0,0,0.75)",
+                                padding: "6px 10px",
+                                borderRadius: 6,
+                                color: "#fff",
+                                fontSize: 12,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  background: "#fbc02d",
+                                  color: "#000",
+                                  fontWeight: 700,
+                                  padding: "2px 6px",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                }}
+                              >
+                                Patrocinado
+                              </span>
+                              <span>
+                                {currentAd.channelTitle} • {adDurationCountdown}s
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setAdMuted((m) => !m)}
+                              style={{
+                                pointerEvents: "auto",
+                                background: "rgba(0,0,0,0.7)",
+                                color: "#fff",
+                                border: "1px solid rgba(255,255,255,0.25)",
+                                borderRadius: "50%",
+                                width: 34,
+                                height: 34,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: "pointer",
+                              }}
+                              title={adMuted ? "Ativar som" : "Silenciar anúncio"}
+                            >
+                              {adMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                            </button>
+                          </div>
+
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "flex-end",
+                              gap: 12,
+                            }}
+                          >
+                            <a
+                              href={currentAd.ctaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                pointerEvents: "auto",
+                                background: "rgba(15,15,15,0.85)",
+                                color: "#fff",
+                                padding: "8px 14px",
+                                borderRadius: 8,
+                                textDecoration: "none",
+                                border: "1px solid rgba(255,255,255,0.2)",
+                                fontSize: 13,
+                                maxWidth: "65%",
+                              }}
+                            >
+                              <div style={{ fontWeight: 600, marginBottom: 2 }}>
+                                {currentAd.title}
+                              </div>
+                              <div style={{ color: "#3ea6ff", fontSize: 12 }}>
+                                {currentAd.ctaText || "Saiba mais"} ↗
+                              </div>
+                            </a>
+
+                            <button
+                              type="button"
+                              disabled={adSkipCountdown > 0}
+                              onClick={skipAd}
+                              style={{
+                                pointerEvents: "auto",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 6,
+                                background:
+                                  adSkipCountdown > 0
+                                    ? "rgba(0,0,0,0.75)"
+                                    : "rgba(15,15,15,0.92)",
+                                color: "#fff",
+                                border: "1px solid rgba(255,255,255,0.35)",
+                                padding: "10px 16px",
+                                borderRadius: 20,
+                                fontSize: 14,
+                                fontWeight: 600,
+                                cursor:
+                                  adSkipCountdown > 0 ? "not-allowed" : "pointer",
+                              }}
+                            >
+                              {adSkipCountdown > 0 ? (
+                                <span>Pular em {adSkipCountdown}s</span>
+                              ) : (
+                                <>
+                                  <span>Pular anúncio</span>
+                                  <SkipForward size={16} />
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* BARRA DE PROGRESSO DO COMERCIAL */}
+                        <div
+                          style={{
+                            position: "absolute",
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            height: 4,
+                            background: "rgba(255,255,255,0.25)",
+                          }}
+                        >
+                          <div
+                            style={{
+                              height: "100%",
+                              width: `${((15 - adDurationCountdown) / 15) * 100}%`,
+                              background: "#fbc02d",
+                              transition: "width 1s linear",
+                            }}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <iframe
+                        key={`video-${selectedVideo.id}`}
+                        src={`https://www.youtube.com/embed/${selectedVideo.id}?autoplay=1&rel=0&playsinline=1`}
+                        title={selectedVideo.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                      ></iframe>
+                    )}
                   </div>
 
                   <h1 className="watch-title">
@@ -891,10 +1177,7 @@ export default function App() {
                           <div
                             key={video.id}
                             className="related-card"
-                            onClick={() => {
-                              setSelectedVideo(video);
-                              window.scrollTo({ top: 0, behavior: "smooth" });
-                            }}
+                            onClick={() => selectVideoWithAd(video)}
                           >
                             <div className="related-thumb">
                               <img src={video.thumbnail} alt={video.title} />
