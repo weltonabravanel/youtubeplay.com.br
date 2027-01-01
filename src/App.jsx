@@ -151,7 +151,7 @@ const CATEGORIES = [
   "Novidades para você",
 ];
 
-const AD_DURATION_SECONDS = 60;
+const AD_DURATION_SECONDS = 130;
 const AD_SKIP_SECONDS = 5;
 
 const DEMO_BR_ADS = [
