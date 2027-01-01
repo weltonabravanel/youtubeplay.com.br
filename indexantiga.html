@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTubePlay BR — Vídeos e Lives</title>
+    <meta property="og:site_name" content="YouTubePlay BR" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://youtubeplay.com.br/" />
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var redirect = params.get('redirect') || sessionStorage.getItem('gh_pages_redirect');
+        if (redirect) {
+          sessionStorage.removeItem('gh_pages_redirect');
+          window.history.replaceState(null, '', redirect);
+        }
+      })();
+    </script>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=G-1163SNKE6Q"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
