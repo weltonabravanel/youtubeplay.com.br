@@ -1,7 +1,8 @@
-// Cole até 10 chaves da YouTube Data API v3 abaixo.
-// O sistema faz rotação automática caso uma chave atinja o limite diário (quotaExceeded).
-export const API_KEYS = [
- "AIzaSyBjwGOZdt0LRJM8VmvkTUyJ9_ML6aYpXPQ", // Chave 1
+// src/api/youtubeApi.js
+// Integração completa com YouTube Data API v3 + busca automática da FOTO DE PERFIL de cada canal
+
+const API_KEYS = [
+  "AIzaSyBjwGOZdt0LRJM8VmvkTUyJ9_ML6aYpXPQ", // Chave 1
   "AIzaSyCjKMSVD6vmTlKEcXPFhKF3rR9YMfTdb48", // Chave 2
   "AIzaSyAkpSUobS1_L2FztkyQ_2YM1kHobjv09CQ", // Chave 3
   "AIzaSyBJimK4ShJxgF_MXm0T5i2qEwy-P7WhjPI", // Chave 4
@@ -18,179 +19,228 @@ export const API_KEYS = [
    "AIzaSyBugI7tr7CT059kD1ujVKvcWw46PCGy2_w", // Chave 15
    "AIzaSyA76TjdWx_g4wy7fBiajHYQZccsJ54HwLI", // Chave 16
     "AIzaSyB8TtgZ6S9Pjwh2Nn3DjthvoETYmz3GxrU", // Chave 17
-];
+].filter(Boolean);
 
-const MAX_KEYS = 10;
 let currentKeyIndex = 0;
+const BASE_URL = "https://www.googleapis.com/youtube/v3";
+
+// Cache em memória para não gastar cota buscando o mesmo canal várias vezes
+const channelAvatarCache = new Map();
 
 export function getApiKeysStatus() {
-  const configured = API_KEYS.filter((k) => k && k.trim().length > 0);
   return {
-    totalConfigured: Math.min(configured.length, MAX_KEYS),
-    maxKeys: MAX_KEYS,
+    totalConfigured: API_KEYS.length,
+    maxKeys: 10,
+    activeIndex: API_KEYS.length > 0 ? currentKeyIndex + 1 : 0,
   };
 }
 
-function getValidKeys() {
-  return API_KEYS.filter((k) => k && k.trim().length > 0).slice(0, MAX_KEYS);
-}
-
-async function fetchWithRotation(urlBuilder) {
-  const keys = getValidKeys();
-  if (keys.length === 0) {
+async function fetchWithKeyRotation(pathAndParams) {
+  if (API_KEYS.length === 0) {
     throw new Error("NO_API_KEY");
   }
 
   let lastError = null;
-  for (let attempt = 0; attempt < keys.length; attempt++) {
-    const keyIndex = (currentKeyIndex + attempt) % keys.length;
-    const key = keys[keyIndex];
-    const url = urlBuilder(key);
+  for (let attempt = 0; attempt < API_KEYS.length; attempt++) {
+    const key = API_KEYS[currentKeyIndex];
+    const separator = pathAndParams.includes("?") ? "&" : "?";
+    const url = `${BASE_URL}${pathAndParams}${separator}key=${encodeURIComponent(key)}`;
 
     try {
       const res = await fetch(url);
-      const data = await res.json();
-
-      if (!res.ok || data.error) {
-        const reason = data?.error?.errors?.[0]?.reason || "";
-        if (
-          reason === "quotaExceeded" ||
-          reason === "dailyLimitExceeded" ||
-          reason === "keyInvalid" ||
-          res.status === 403
-        ) {
-          lastError = new Error(data?.error?.message || "Erro na chave da API");
-          continue;
-        }
-        throw new Error(data?.error?.message || "Erro ao consultar a API do YouTube");
+      if (res.ok) {
+        return await res.json();
       }
-
-      currentKeyIndex = keyIndex;
-      return data;
+      const errData = await res.json().catch(() => ({}));
+      const msg = errData?.error?.message || `HTTP ${res.status}`;
+      lastError = new Error(msg);
+      // Rotaciona para a próxima chave em caso de limite de cota ou erro de chave
+      currentKeyIndex = (currentKeyIndex + 1) % API_KEYS.length;
     } catch (err) {
       lastError = err;
+      currentKeyIndex = (currentKeyIndex + 1) % API_KEYS.length;
     }
   }
 
   throw lastError || new Error("Todas as chaves da API falharam.");
 }
 
-function parseISODuration(duration, liveBroadcastContent) {
-  if (liveBroadcastContent === "live" || duration === "P0D") return "AO VIVO";
-  if (!duration) return "";
-  const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if (!match) return "";
-  const hours = parseInt(match[1] || "0", 10);
-  const minutes = parseInt(match[2] || "0", 10);
-  const seconds = parseInt(match[3] || "0", 10);
-  const secStr = seconds.toString().padStart(2, "0");
-  if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, "0")}:${secStr}`;
+// Busca as fotos de perfil reais dos canais (endpoint channels?part=snippet)
+async function getChannelAvatars(channelIds = []) {
+  const uniqueIds = [...new Set(channelIds.filter(Boolean))];
+  const missingIds = uniqueIds.filter((id) => !channelAvatarCache.has(id));
+
+  for (let i = 0; i < missingIds.length; i += 50) {
+    const batch = missingIds.slice(i, i + 50);
+    if (batch.length === 0) continue;
+
+    try {
+      const data = await fetchWithKeyRotation(
+        `/channels?part=snippet&id=${encodeURIComponent(batch.join(","))}`
+      );
+      (data.items || []).forEach((ch) => {
+        const avatar =
+          ch?.snippet?.thumbnails?.medium?.url ||
+          ch?.snippet?.thumbnails?.default?.url ||
+          ch?.snippet?.thumbnails?.high?.url ||
+          "";
+        if (ch?.id && avatar) {
+          channelAvatarCache.set(ch.id, avatar);
+        }
+      });
+    } catch (e) {
+      console.warn("Não foi possível carregar avatares de canal:", e);
+    }
   }
-  return `${minutes}:${secStr}`;
+
+  return channelAvatarCache;
 }
 
-function mapVideoItem(item) {
-  const isLive =
-    item.snippet?.liveBroadcastContent === "live" ||
-    Boolean(item.liveStreamingDetails?.concurrentViewers) ||
-    item.contentDetails?.duration === "P0D";
+function parseISODuration(iso) {
+  if (!iso) return "";
+  const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return "";
+  const h = parseInt(match[1] || "0", 10);
+  const m = parseInt(match[2] || "0", 10);
+  const s = parseInt(match[3] || "0", 10);
+  const ss = String(s).padStart(2, "0");
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${ss}`;
+  return `${m}:${ss}`;
+}
 
-  return {
+async function enrichVideosWithChannelAvatars(videos) {
+  const ids = videos.map((v) => v.channelId).filter(Boolean);
+  if (ids.length === 0) return videos;
+
+  const cache = await getChannelAvatars(ids);
+  return videos.map((v) => ({
+    ...v,
+    channelThumbnail: cache.get(v.channelId) || v.channelThumbnail || "",
+  }));
+}
+
+export async function getPopularVideos(maxResults = 24) {
+  const data = await fetchWithKeyRotation(
+    `/videos?part=snippet,contentDetails,statistics&chart=mostPopular&regionCode=BR&maxResults=${maxResults}`
+  );
+
+  const items = (data.items || []).map((item) => {
+    const isLive = item.snippet?.liveBroadcastContent === "live";
+    return {
+      id: item.id,
+      title: item.snippet?.title || "",
+      channelTitle: item.snippet?.channelTitle || "",
+      channelId: item.snippet?.channelId || "",
+      channelThumbnail: "",
+      verified: true,
+      isLive,
+      viewCount: item.statistics?.viewCount || "0",
+      likeCount: item.statistics?.likeCount || "0",
+      publishedAt: item.snippet?.publishedAt || "",
+      duration: isLive ? "AO VIVO" : parseISODuration(item.contentDetails?.duration),
+      thumbnail:
+        item.snippet?.thumbnails?.high?.url ||
+        item.snippet?.thumbnails?.medium?.url ||
+        `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+      description: item.snippet?.description || "",
+    };
+  });
+
+  return await enrichVideosWithChannelAvatars(items);
+}
+
+export async function getLiveVideos(query = "", maxResults = 24) {
+  const qParam = query ? `&q=${encodeURIComponent(query)}` : "&q=ao+vivo+brasil";
+  const searchData = await fetchWithKeyRotation(
+    `/search?part=snippet&type=video&eventType=live&regionCode=BR&maxResults=${maxResults}${qParam}`
+  );
+
+  const videoIds = (searchData.items || [])
+    .map((item) => item.id?.videoId)
+    .filter(Boolean);
+
+  if (videoIds.length === 0) return [];
+
+  const detailsData = await fetchWithKeyRotation(
+    `/videos?part=snippet,statistics,liveStreamingDetails&id=${encodeURIComponent(
+      videoIds.join(",")
+    )}`
+  );
+
+  const items = (detailsData.items || []).map((item) => ({
     id: item.id,
     title: item.snippet?.title || "",
     channelTitle: item.snippet?.channelTitle || "",
-    viewCount: isLive
-      ? item.liveStreamingDetails?.concurrentViewers ||
-        item.statistics?.viewCount ||
-        "0"
-      : item.statistics?.viewCount || "0",
+    channelId: item.snippet?.channelId || "",
+    channelThumbnail: "",
+    verified: true,
+    isLive: true,
+    viewCount:
+      item.liveStreamingDetails?.concurrentViewers ||
+      item.statistics?.viewCount ||
+      "0",
     likeCount: item.statistics?.likeCount || "0",
     publishedAt: item.snippet?.publishedAt || "",
-    duration: parseISODuration(
-      item.contentDetails?.duration,
-      isLive ? "live" : item.snippet?.liveBroadcastContent
-    ),
-    isLive,
+    duration: "AO VIVO",
     thumbnail:
-      item.snippet?.thumbnails?.maxres?.url ||
       item.snippet?.thumbnails?.high?.url ||
       item.snippet?.thumbnails?.medium?.url ||
       `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
     description: item.snippet?.description || "",
-  };
-}
-
-export async function getPopularVideos(maxResults = 24) {
-  const data = await fetchWithRotation(
-    (key) =>
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics,liveStreamingDetails&chart=mostPopular&regionCode=BR&maxResults=${maxResults}&key=${key}`
-  );
-
-  return (data.items || []).map(mapVideoItem);
-}
-
-// Busca EXCLUSIVAMENTE lives ao vivo acontecendo agora no Brasil
-export async function getLiveVideos(query = "", maxResults = 24) {
-  const qParam = query.trim()
-    ? `&q=${encodeURIComponent(query.trim())}`
-    : "&q=ao%20vivo%20brasil";
-
-  const searchData = await fetchWithRotation(
-    (key) =>
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live&regionCode=BR&relevanceLanguage=pt&maxResults=${maxResults}${qParam}&key=${key}`
-  );
-
-  const ids = (searchData.items || [])
-    .map((item) => item.id?.videoId)
-    .filter(Boolean);
-
-  if (ids.length === 0) return [];
-
-  const detailsData = await fetchWithRotation(
-    (key) =>
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics,liveStreamingDetails&id=${ids.join(
-        ","
-      )}&key=${key}`
-  );
-
-  return (detailsData.items || []).map((item) => ({
-    ...mapVideoItem(item),
-    isLive: true,
-    duration: "AO VIVO",
   }));
+
+  return await enrichVideosWithChannelAvatars(items);
 }
 
 export async function searchVideos(query, maxResults = 24) {
-  const searchData = await fetchWithRotation(
-    (key) =>
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&regionCode=BR&relevanceLanguage=pt&maxResults=${maxResults}&q=${encodeURIComponent(
-        query
-      )}&key=${key}`
+  const searchData = await fetchWithKeyRotation(
+    `/search?part=snippet&type=video&regionCode=BR&maxResults=${maxResults}&q=${encodeURIComponent(
+      query
+    )}`
   );
 
-  const ids = (searchData.items || [])
+  const videoIds = (searchData.items || [])
     .map((item) => item.id?.videoId)
     .filter(Boolean);
 
-  if (ids.length === 0) return [];
+  if (videoIds.length === 0) return [];
 
-  const detailsData = await fetchWithRotation(
-    (key) =>
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics,liveStreamingDetails&id=${ids.join(
-        ","
-      )}&key=${key}`
+  const detailsData = await fetchWithKeyRotation(
+    `/videos?part=snippet,contentDetails,statistics&id=${encodeURIComponent(
+      videoIds.join(",")
+    )}`
   );
 
-  return (detailsData.items || []).map(mapVideoItem);
+  const items = (detailsData.items || []).map((item) => {
+    const isLive = item.snippet?.liveBroadcastContent === "live";
+    return {
+      id: item.id,
+      title: item.snippet?.title || "",
+      channelTitle: item.snippet?.channelTitle || "",
+      channelId: item.snippet?.channelId || "",
+      channelThumbnail: "",
+      verified: false,
+      isLive,
+      viewCount: item.statistics?.viewCount || "0",
+      likeCount: item.statistics?.likeCount || "0",
+      publishedAt: item.snippet?.publishedAt || "",
+      duration: isLive ? "AO VIVO" : parseISODuration(item.contentDetails?.duration),
+      thumbnail:
+        item.snippet?.thumbnails?.high?.url ||
+        item.snippet?.thumbnails?.medium?.url ||
+        `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+      description: item.snippet?.description || "",
+    };
+  });
+
+  return await enrichVideosWithChannelAvatars(items);
 }
 
 export async function getVideoComments(videoId, maxResults = 20) {
-  const data = await fetchWithRotation(
-    (key) =>
-      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${encodeURIComponent(
-        videoId
-      )}&order=relevance&maxResults=${maxResults}&textFormat=plainText&key=${key}`
+  const data = await fetchWithKeyRotation(
+    `/commentThreads?part=snippet&videoId=${encodeURIComponent(
+      videoId
+    )}&maxResults=${maxResults}&order=relevance`
   );
 
   return (data.items || []).map((item) => {
@@ -199,7 +249,7 @@ export async function getVideoComments(videoId, maxResults = 20) {
       id: item.id,
       authorDisplayName: top.authorDisplayName || "@usuario",
       authorProfileImageUrl: top.authorProfileImageUrl || "",
-      textDisplay: top.textDisplay || "",
+      textDisplay: top.textOriginal || top.textDisplay || "",
       likeCount: top.likeCount || 0,
       publishedAt: top.publishedAt || "",
       replyCount: item.snippet?.totalReplyCount || 0,
@@ -209,42 +259,33 @@ export async function getVideoComments(videoId, maxResults = 20) {
 
 export function formatViews(count, isLive = false) {
   const num = Number(count || 0);
-  if (isLive) {
-    if (num >= 1_000_000) {
-      return `${(num / 1_000_000).toFixed(1).replace(".", ",")} mi assistindo`;
-    }
-    if (num >= 1_000) {
-      return `${Math.floor(num / 1_000)} mil assistindo`;
-    }
-    return `${num} assistindo agora`;
-  }
+  if (isNaN(num)) return isLive ? "Ao vivo" : "0 visualizações";
+
+  let formatted = String(num);
   if (num >= 1_000_000_000) {
-    return `${(num / 1_000_000_000).toFixed(1).replace(".", ",")} bi de visualizações`;
+    formatted = (num / 1_000_000_000).toFixed(1).replace(".", ",") + " bi";
+  } else if (num >= 1_000_000) {
+    formatted = (num / 1_000_000).toFixed(1).replace(".", ",") + " mi";
+  } else if (num >= 1_000) {
+    formatted = (num / 1_000).toFixed(1).replace(".", ",") + " mil";
   }
-  if (num >= 1_000_000) {
-    return `${(num / 1_000_000).toFixed(1).replace(".", ",")} mi de visualizações`;
-  }
-  if (num >= 1_000) {
-    return `${Math.floor(num / 1_000)} mil visualizações`;
-  }
-  return `${num} visualizações`;
+
+  return isLive ? `${formatted} assistindo` : `${formatted} visualizações`;
 }
 
 export function formatTimeAgo(dateString) {
   if (!dateString) return "";
-  const now = new Date();
   const date = new Date(dateString);
-  const diffSec = Math.floor((now - date) / 1000);
-
-  if (diffSec < 60) return "agora mesmo";
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `há ${diffMin} min`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `há ${diffHours} ${diffHours === 1 ? "hora" : "horas"}`;
+  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSeconds < 60) return "agora mesmo";
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `há ${diffMinutes} min`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `há ${diffHours} h`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `há ${diffDays} ${diffDays === 1 ? "dia" : "dias"}`;
+  if (diffDays < 30) return `há ${diffDays} dias`;
   const diffMonths = Math.floor(diffDays / 30);
-  if (diffMonths < 12) return `há ${diffMonths} ${diffMonths === 1 ? "mês" : "meses"}`;
+  if (diffMonths < 12) return `há ${diffMonths} meses`;
   const diffYears = Math.floor(diffMonths / 12);
   return `há ${diffYears} ${diffYears === 1 ? "ano" : "anos"}`;
 }

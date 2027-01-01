@@ -64,6 +64,65 @@ function getVideoIdFromUrl() {
   return params.get("v");
 }
 
+function getVideoChannelAvatar(video) {
+  return (
+    video?.channelThumbnail ||
+    video?.channelAvatar ||
+    video?.channelLogo ||
+    video?.authorProfileImageUrl ||
+    video?.snippet?.channelThumbnail ||
+    ""
+  );
+}
+
+// Componente de avatar com imagem real do canal + fallback automático para inicial
+function ChannelAvatar({ src, name = "?", size = 36, className = "channel-avatar" }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
+
+  const initial = (name || "?").trim().charAt(0).toUpperCase();
+
+  return (
+    <div
+      className={className}
+      style={{
+        width: size,
+        height: size,
+        minWidth: size,
+        minHeight: size,
+        borderRadius: "50%",
+        overflow: "hidden",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+      }}
+      title={name}
+    >
+      {src && !imgError ? (
+        <img
+          src={src}
+          alt={name}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setImgError(true)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            display: "block",
+          }}
+        />
+      ) : (
+        <span>{initial}</span>
+      )}
+    </div>
+  );
+}
+
 const CATEGORIES = [
   "Tudo",
   "Ao vivo",
@@ -83,7 +142,6 @@ const CATEGORIES = [
   "Novidades para você",
 ];
 
-// Comerciais brasileiros reais do YouTube.com.br (fallback caso a API não esteja configurada)
 const AD_DURATION_SECONDS = 60;
 const AD_SKIP_SECONDS = 5;
 
@@ -92,6 +150,9 @@ const DEMO_BR_ADS = [
     id: "M7lc1UVf-VE",
     title: "YouTube Brasil - Conheça os Recursos para Criadores",
     channelTitle: "YouTube Brasil",
+    channelId: "UCBR8-60-B28hp2BmDPdntcQ",
+    channelThumbnail:
+      "https://ui-avatars.com/api/?name=YouTube+BR&background=ff0000&color=fff&bold=true",
     duration: "1:00",
     skipAfter: AD_SKIP_SECONDS,
     ctaText: "Saiba mais",
@@ -101,6 +162,9 @@ const DEMO_BR_ADS = [
     id: "ScMzIvxBSi4",
     title: "Anúncio Oficial - Ofertas Exclusivas no Brasil",
     channelTitle: "Comercial BR",
+    channelId: "",
+    channelThumbnail:
+      "https://ui-avatars.com/api/?name=Comercial+BR&background=fbc02d&color=000&bold=true",
     duration: "1:00",
     skipAfter: AD_SKIP_SECONDS,
     ctaText: "Ver oferta",
@@ -110,6 +174,9 @@ const DEMO_BR_ADS = [
     id: "YE7VzlLtp-4",
     title: "Campanha Oficial em Alta no YouTube Brasil",
     channelTitle: "Blender Foundation",
+    channelId: "UCSMOQeBJ2RAnuFungnQOxLg",
+    channelThumbnail:
+      "https://ui-avatars.com/api/?name=Blender&background=ea7600&color=fff&bold=true",
     duration: "1:00",
     skipAfter: AD_SKIP_SECONDS,
     ctaText: "Visitar site",
@@ -117,12 +184,13 @@ const DEMO_BR_ADS = [
   },
 ];
 
-// Lives reais e demonstração caso nenhuma chave da API esteja configurada
 const DEMO_LIVE_VIDEOS = [
   {
     id: "jfKfPfyJRdk",
     title: "lofi hip hop radio - beats to relax/study to",
     channelTitle: "Lofi Girl",
+    channelId: "UCSJ4gkVC6NrvII8umztf0Ow",
+    channelThumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/default.jpg",
     verified: true,
     isLive: true,
     viewCount: "28400",
@@ -136,6 +204,8 @@ const DEMO_LIVE_VIDEOS = [
     id: "4xDzrJKXOOY",
     title: "synthwave radio - beats to chill/game to",
     channelTitle: "Lofi Girl",
+    channelId: "UCSJ4gkVC6NrvII8umztf0Ow",
+    channelThumbnail: "https://i.ytimg.com/vi/4xDzrJKXOOY/default.jpg",
     verified: true,
     isLive: true,
     viewCount: "6200",
@@ -149,6 +219,8 @@ const DEMO_LIVE_VIDEOS = [
     id: "21X5lGlDOfg",
     title: "NASA Live: Official Stream of NASA TV",
     channelTitle: "NASA",
+    channelId: "UCLA_DiR1FfKNvjuUpBHmylQ",
+    channelThumbnail: "https://i.ytimg.com/vi/21X5lGlDOfg/default.jpg",
     verified: true,
     isLive: true,
     viewCount: "14500",
@@ -160,13 +232,14 @@ const DEMO_LIVE_VIDEOS = [
   },
 ];
 
-// Vídeos de demonstração
 const DEMO_VIDEOS = [
   ...DEMO_LIVE_VIDEOS,
   {
     id: "dQw4w9WgXcQ",
     title: "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
     channelTitle: "Rick Astley",
+    channelId: "UCuAXFkgsw1L7xaCfnd5JJOw",
+    channelThumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg",
     verified: true,
     isLive: false,
     viewCount: "1580000000",
@@ -180,6 +253,8 @@ const DEMO_VIDEOS = [
     id: "aqz-KE-bpKQ",
     title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",
     channelTitle: "Blender",
+    channelId: "UCSMOQeBJ2RAnuFungnQOxLg",
+    channelThumbnail: "https://i.ytimg.com/vi/aqz-KE-bpKQ/default.jpg",
     verified: true,
     isLive: false,
     viewCount: "21500000",
@@ -193,6 +268,8 @@ const DEMO_VIDEOS = [
     id: "LXb3EKWsInQ",
     title: "COSTA RICA IN 4K 60fps HDR (Ultra HD)",
     channelTitle: "Jacob + Katie Schwarz",
+    channelId: "UCYq-iAOSZBSSFPucnF6h4tQ",
+    channelThumbnail: "https://i.ytimg.com/vi/LXb3EKWsInQ/default.jpg",
     verified: true,
     isLive: false,
     viewCount: "112000000",
@@ -208,7 +285,8 @@ const DEMO_COMMENTS = [
   {
     id: "c1",
     authorDisplayName: "@lucas_dev",
-    authorProfileImageUrl: "",
+    authorProfileImageUrl:
+      "https://ui-avatars.com/api/?name=Lucas+Dev&background=3ea6ff&color=000&bold=true",
     textDisplay:
       "As lives ao vivo com chat lateral e badge vermelha ficaram incríveis!",
     likeCount: 142,
@@ -218,7 +296,8 @@ const DEMO_COMMENTS = [
   {
     id: "c2",
     authorDisplayName: "@mariana_silva",
-    authorProfileImageUrl: "",
+    authorProfileImageUrl:
+      "https://ui-avatars.com/api/?name=Mariana+Silva&background=e91e63&color=fff&bold=true",
     textDisplay:
       "Muito bom o layout dark mode sem Shorts e a velocidade do player.",
     likeCount: 89,
@@ -266,7 +345,6 @@ export default function App() {
   const [usingDemo, setUsingDemo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Estado dos comerciais (Pre-roll Ads do youtube.com.br)
   const [adPool, setAdPool] = useState(DEMO_BR_ADS);
   const [isPlayingAd, setIsPlayingAd] = useState(false);
   const [currentAd, setCurrentAd] = useState(null);
@@ -283,7 +361,6 @@ export default function App() {
   const embedDomain =
     typeof window !== "undefined" ? window.location.hostname || "localhost" : "localhost";
 
-  // Carrega comerciais reais do youtube.com.br via API (ou usa fallback brasileiro)
   async function loadBrazilianAds() {
     try {
       const results = await searchVideos("comercial propaganda brasil 2027 oficial", 30);
@@ -292,6 +369,8 @@ export default function App() {
           id: item.id,
           title: item.title,
           channelTitle: item.channelTitle || "Anunciante YouTube BR",
+          channelId: item.channelId || "",
+          channelThumbnail: getVideoChannelAvatar(item),
           duration: item.duration || "1:00",
           skipAfter: AD_SKIP_SECONDS,
           ctaText: "Acessar canal",
@@ -300,18 +379,15 @@ export default function App() {
         setAdPool(formattedAds);
       }
     } catch {
-      // Mantém comerciais de demonstração brasileiros caso não haja chave API
       setAdPool(DEMO_BR_ADS);
     }
   }
 
-  // Inicia um comercial antes de exibir o vídeo selecionado e atualiza a URL camuflada
   function selectVideoWithAd(video) {
     setSelectedVideo(video);
     updateBrowserUrl(video.id);
 
     const pool = adPool.length > 0 ? adPool : DEMO_BR_ADS;
-    // Evita passar o próprio vídeo como comercial se houver mais de 1 opção
     const candidates = pool.filter((a) => a.id !== video.id);
     const chosenAd =
       candidates.length > 0
@@ -330,7 +406,6 @@ export default function App() {
     setCurrentAd(null);
   }
 
-  // Sincroniza o botão Voltar/Avançar do navegador com a URL camuflada /watch?v=ID
   useEffect(() => {
     function handlePopState() {
       const id = getVideoIdFromUrl();
@@ -345,6 +420,7 @@ export default function App() {
           id,
           title: "Vídeo do YouTube",
           channelTitle: "YouTube",
+          channelThumbnail: "",
           isLive: false,
           viewCount: "0",
           likeCount: "0",
@@ -361,7 +437,6 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [videos]);
 
-  // Temporizador do comercial (contagem para pular e término automático)
   useEffect(() => {
     if (!isPlayingAd || !currentAd) return;
 
@@ -401,6 +476,7 @@ export default function App() {
               id: urlVideoId,
               title: "Vídeo do YouTube",
               channelTitle: "YouTube",
+              channelThumbnail: "",
               isLive: false,
               viewCount: "0",
               likeCount: "0",
@@ -427,6 +503,7 @@ export default function App() {
               id: urlVideoId,
               title: "Vídeo do YouTube",
               channelTitle: "YouTube",
+              channelThumbnail: "",
               isLive: false,
               viewCount: "0",
               likeCount: "0",
@@ -570,6 +647,7 @@ export default function App() {
 
   const renderVideoCard = (video) => {
     const isLive = video.isLive || video.duration === "AO VIVO";
+    const avatarSrc = getVideoChannelAvatar(video);
     return (
       <div
         key={video.id}
@@ -592,9 +670,12 @@ export default function App() {
         </div>
 
         <div className="video-info">
-          <div className="channel-avatar">
-            {video.channelTitle?.charAt(0).toUpperCase()}
-          </div>
+          <ChannelAvatar
+            src={avatarSrc}
+            name={video.channelTitle}
+            size={36}
+            className="channel-avatar"
+          />
           <div className="video-meta">
             <h3 className="video-title">{video.title}</h3>
             <div className="video-channel">
@@ -620,7 +701,6 @@ export default function App() {
 
   return (
     <div>
-      {/* HEADER IDÊNTICO AO YOUTUBE.COM.BR */}
       <header className="header">
         <div className="header-left">
           <button
@@ -688,9 +768,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* LAYOUT PRINCIPAL */}
       <div className="main-layout">
-        {/* SIDEBAR */}
         <aside className={`sidebar ${sidebarOpen ? "" : "mini"}`}>
           <div className="sidebar-section">
             <button
@@ -833,7 +911,6 @@ export default function App() {
           )}
         </aside>
 
-        {/* CONTEÚDO PRINCIPAL */}
         <main className={`content ${sidebarOpen ? "" : "sidebar-mini"}`}>
           {!selectedVideo && (
             <div className="chips-bar">
@@ -853,7 +930,8 @@ export default function App() {
             <div className="api-banner">
               <div>
                 <strong>Modo Demonstração ativo.</strong> Para buscar vídeos,{" "}
-                <strong>lives ao vivo em tempo real</strong> e comentários do
+                <strong>lives ao vivo em tempo real</strong>,{" "}
+                <strong>fotos reais dos canais</strong> e comentários do
                 youtube.com.br, adicione até <strong>10 chaves</strong> da YouTube
                 Data API v3 em <code>src/api/youtubeApi.js</code>.
                 {errorMessage && (
@@ -904,7 +982,6 @@ export default function App() {
                           allowFullScreen
                         ></iframe>
 
-                        {/* OVERLAY DE COMERCIAL ESTILO YOUTUBE.COM.BR */}
                         <div
                           style={{
                             position: "absolute",
@@ -937,6 +1014,12 @@ export default function App() {
                                 fontSize: 12,
                               }}
                             >
+                              <ChannelAvatar
+                                src={getVideoChannelAvatar(currentAd)}
+                                name={currentAd.channelTitle}
+                                size={22}
+                                className="channel-avatar"
+                              />
                               <span
                                 style={{
                                   background: "#fbc02d",
@@ -1043,7 +1126,6 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* BARRA DE PROGRESSO DO COMERCIAL */}
                         <div
                           style={{
                             position: "absolute",
@@ -1088,9 +1170,12 @@ export default function App() {
 
                   <div className="watch-actions-bar">
                     <div className="watch-channel-box">
-                      <div className="channel-avatar">
-                        {selectedVideo.channelTitle?.charAt(0).toUpperCase()}
-                      </div>
+                      <ChannelAvatar
+                        src={getVideoChannelAvatar(selectedVideo)}
+                        name={selectedVideo.channelTitle}
+                        size={40}
+                        className="channel-avatar"
+                      />
                       <div>
                         <div style={{ fontWeight: 500, fontSize: 16 }}>
                           {selectedVideo.channelTitle}
@@ -1191,19 +1276,12 @@ export default function App() {
                       <div className="comments-list">
                         {comments.map((comment) => (
                           <div key={comment.id} className="comment-item">
-                            <div className="comment-avatar">
-                              {comment.authorProfileImageUrl ? (
-                                <img
-                                  src={comment.authorProfileImageUrl}
-                                  alt={comment.authorDisplayName}
-                                />
-                              ) : (
-                                comment.authorDisplayName
-                                  .replace("@", "")
-                                  .charAt(0)
-                                  .toUpperCase()
-                              )}
-                            </div>
+                            <ChannelAvatar
+                              src={comment.authorProfileImageUrl}
+                              name={comment.authorDisplayName.replace("@", "")}
+                              size={36}
+                              className="comment-avatar"
+                            />
                             <div className="comment-content">
                               <div className="comment-meta">
                                 <span className="comment-author">
@@ -1249,7 +1327,6 @@ export default function App() {
                   </section>
                 </div>
 
-                {/* COLUNA LATERAL: CHAT AO VIVO (QUANDO FOR LIVE) + RELACIONADOS */}
                 <div>
                   {(selectedVideo.isLive ||
                     selectedVideo.duration === "AO VIVO") && (
@@ -1292,8 +1369,22 @@ export default function App() {
                             </div>
                             <div>
                               <div className="related-title">{video.title}</div>
-                              <div className="video-channel">
-                                {video.channelTitle}
+                              <div
+                                className="video-channel"
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  marginTop: 4,
+                                }}
+                              >
+                                <ChannelAvatar
+                                  src={getVideoChannelAvatar(video)}
+                                  name={video.channelTitle}
+                                  size={20}
+                                  className="channel-avatar"
+                                />
+                                <span>{video.channelTitle}</span>
                               </div>
                               <div className="video-stats">
                                 {formatViews(video.viewCount, isLive)}
@@ -1307,7 +1398,6 @@ export default function App() {
               </div>
             </div>
           ) : (
-            /* PÁGINA INICIAL SEM SHORTS E COM LIVES AO VIVO */
             <div className="video-grid">
               {videos.map((video) => renderVideoCard(video))}
             </div>
