@@ -1,15 +1,14 @@
-# YouTube BR Clone (Sem Shorts + Lives ao Vivo) - React + Vite
+# YouTubePlay BR — GitHub Pages + Domínio Personalizado
 
-Projeto completo com a página inicial idêntica ao **youtube.com.br** (modo escuro), **sem Shorts** e com **suporte total a lives ao vivo**.
+Projeto React + Vite pronto para publicar no **GitHub Pages** com domínio personalizado **`youtubeplay.com.br`**.
 
-## Como rodar
+## DNS no Registro.br
+- **Tipo A (`@`)**: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+- **Tipo CNAME (`www`)**: `<seu-usuario>.github.io`
+- O arquivo `public/CNAME` já está configurado com `youtubeplay.com.br` e copiado para `dist/CNAME` no build.
 
-1. Instale as dependências:
-   ```bash
-   npm install
-   ```
-2. Inicie o servidor de desenvolvimento:
-   ```bash
-   npm run dev
-   ```
-3. (Opcional) Para carregar vídeos, **lives ao vivo em tempo real** e comentários do YouTube, abra `src/api/youtubeApi.js` e cole até **10 chaves** da **YouTube Data API v3** dentro do array `API_KEYS`.
+## GitHub Pages
+1. Envie o projeto para o repositório no GitHub (branch `main`).
+2. Vá em **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Em **Custom domain**, informe `youtubeplay.com.br` e ative **Enforce HTTPS**.
+4. O arquivo `public/404.html` mantém as rotas `/watch?v=ID` funcionando após reload no GitHub Pages.
