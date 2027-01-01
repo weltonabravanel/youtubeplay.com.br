@@ -63,13 +63,16 @@ const CATEGORIES = [
 ];
 
 // Comerciais brasileiros reais do YouTube.com.br (fallback caso a API não esteja configurada)
+const AD_DURATION_SECONDS = 60;
+const AD_SKIP_SECONDS = 5;
+
 const DEMO_BR_ADS = [
   {
     id: "M7lc1UVf-VE",
     title: "YouTube Brasil - Conheça os Recursos para Criadores",
     channelTitle: "YouTube Brasil",
-    duration: "0:30",
-    skipAfter: 5,
+    duration: "1:00",
+    skipAfter: AD_SKIP_SECONDS,
     ctaText: "Saiba mais",
     ctaUrl: "https://www.youtube.com/intl/pt-BR/creators/",
   },
@@ -77,8 +80,8 @@ const DEMO_BR_ADS = [
     id: "ScMzIvxBSi4",
     title: "Anúncio Oficial - Ofertas Exclusivas no Brasil",
     channelTitle: "Comercial BR",
-    duration: "0:15",
-    skipAfter: 5,
+    duration: "1:00",
+    skipAfter: AD_SKIP_SECONDS,
     ctaText: "Ver oferta",
     ctaUrl: "https://www.youtube.com.br",
   },
@@ -86,8 +89,8 @@ const DEMO_BR_ADS = [
     id: "YE7VzlLtp-4",
     title: "Campanha Oficial em Alta no YouTube Brasil",
     channelTitle: "Blender Foundation",
-    duration: "0:20",
-    skipAfter: 5,
+    duration: "1:00",
+    skipAfter: AD_SKIP_SECONDS,
     ctaText: "Visitar site",
     ctaUrl: "https://www.youtube.com.br",
   },
@@ -246,8 +249,8 @@ export default function App() {
   const [adPool, setAdPool] = useState(DEMO_BR_ADS);
   const [isPlayingAd, setIsPlayingAd] = useState(false);
   const [currentAd, setCurrentAd] = useState(null);
-  const [adSkipCountdown, setAdSkipCountdown] = useState(5);
-  const [adDurationCountdown, setAdDurationCountdown] = useState(15);
+  const [adSkipCountdown, setAdSkipCountdown] = useState(AD_SKIP_SECONDS);
+  const [adDurationCountdown, setAdDurationCountdown] = useState(AD_DURATION_SECONDS);
   const [adMuted, setAdMuted] = useState(false);
 
   const [comments, setComments] = useState([]);
@@ -268,8 +271,8 @@ export default function App() {
           id: item.id,
           title: item.title,
           channelTitle: item.channelTitle || "Anunciante YouTube BR",
-          duration: item.duration || "0:30",
-          skipAfter: 5,
+          duration: item.duration || "1:00",
+          skipAfter: AD_SKIP_SECONDS,
           ctaText: "Acessar canal",
           ctaUrl: `https://www.youtube.com/watch?v=${item.id}`,
         }));
@@ -293,8 +296,8 @@ export default function App() {
         : pool[0];
 
     setCurrentAd(chosenAd);
-    setAdSkipCountdown(chosenAd.skipAfter || 5);
-    setAdDurationCountdown(15);
+    setAdSkipCountdown(chosenAd.skipAfter || AD_SKIP_SECONDS);
+    setAdDurationCountdown(AD_DURATION_SECONDS);
     setIsPlayingAd(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -957,7 +960,7 @@ export default function App() {
                           <div
                             style={{
                               height: "100%",
-                              width: `${((15 - adDurationCountdown) / 15) * 100}%`,
+                              width: `${((AD_DURATION_SECONDS - adDurationCountdown) / AD_DURATION_SECONDS) * 100}%`,
                               background: "#fbc02d",
                               transition: "width 1s linear",
                             }}
