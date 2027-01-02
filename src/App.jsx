@@ -1297,6 +1297,45 @@ export default function App() {
 
   return (
     <div>
+      <style>{`
+        .yt-official-live-chat {
+          display: flex;
+          flex-direction: column;
+          height: 620px;
+          min-height: 500px;
+          max-height: calc(100vh - 110px);
+          border-radius: 12px;
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          background: #0f0f0f;
+        }
+        .yt-official-live-chat .live-chat-header {
+          flex-shrink: 0;
+          height: 48px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0 14px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+          background: #181818;
+        }
+        .yt-official-live-chat iframe {
+          flex: 1 1 auto;
+          width: 100%;
+          height: 100%;
+          min-height: 0;
+          border: 0;
+          display: block;
+          background: #0f0f0f;
+        }
+        @media (max-width: 768px) {
+          .yt-official-live-chat {
+            height: 500px;
+            max-height: 72vh;
+          }
+        }
+      `}</style>
+
       <header className="header">
         <div className="header-left">
           <button
@@ -1932,7 +1971,7 @@ export default function App() {
                 <div>
                   {(selectedVideo.isLive ||
                     selectedVideo.duration === "AO VIVO") && (
-                    <div className="live-chat-box">
+                    <div className="live-chat-box yt-official-live-chat">
                       <div className="live-chat-header">
                         <span>Chat ao vivo</span>
                         <span style={{ color: "#ff4e45", fontSize: 12 }}>
