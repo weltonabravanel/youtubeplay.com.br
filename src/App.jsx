@@ -240,162 +240,20 @@ const AD_SKIP_SECONDS = 5;
 
 const DEMO_BR_ADS = [
   {
-    id: "M7lc1UVf-VE",
-    title: "YouTube Brasil - Conheça os Recursos para Criadores",
-    channelTitle: "YouTube Brasil",
-    channelId: "UCBR8-60-B28hp2BmDPdntcQ",
-    channelThumbnail:
-      "https://ui-avatars.com/api/?name=YouTube+BR&background=ff0000&color=fff&bold=true",
-    duration: "1:00",
-    skipAfter: AD_SKIP_SECONDS,
-    ctaText: "Saiba mais",
-    ctaUrl: "https://www.youtube.com/intl/pt-BR/creators/",
-  },
-  {
-    id: "ScMzIvxBSi4",
-    title: "Anúncio Oficial - Ofertas Exclusivas no Brasil",
-    channelTitle: "Comercial BR",
-    channelId: "",
-    channelThumbnail:
-      "https://ui-avatars.com/api/?name=Comercial+BR&background=fbc02d&color=000&bold=true",
-    duration: "1:00",
-    skipAfter: AD_SKIP_SECONDS,
-    ctaText: "Ver oferta",
-    ctaUrl: "https://www.youtube.com.br",
-  },
-  {
-    id: "YE7VzlLtp-4",
-    title: "Campanha Oficial em Alta no YouTube Brasil",
-    channelTitle: "Blender Foundation",
-    channelId: "UCSMOQeBJ2RAnuFungnQOxLg",
-    channelThumbnail:
-      "https://ui-avatars.com/api/?name=Blender&background=ea7600&color=fff&bold=true",
-    duration: "1:00",
-    skipAfter: AD_SKIP_SECONDS,
-    ctaText: "Visitar site",
-    ctaUrl: "https://www.youtube.com.br",
-  },
-];
-
-const DEMO_LIVE_VIDEOS = [
-  {
-    id: "jfKfPfyJRdk",
-    title: "lofi hip hop radio - beats to relax/study to",
-    channelTitle: "Lofi Girl",
-    channelId: "UCSJ4gkVC6NrvII8umztf0Ow",
-    channelThumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/default.jpg",
-    verified: true,
-    isLive: true,
-    viewCount: "28400",
-    likeCount: "1200000",
-    publishedAt: new Date().toISOString(),
-    duration: "AO VIVO",
-    thumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
-    description: "Transmissão ao vivo 24/7 com batidas lofi para estudar e programar.",
-  },
-  {
-    id: "4xDzrJKXOOY",
-    title: "synthwave radio - beats to chill/game to",
-    channelTitle: "Lofi Girl",
-    channelId: "UCSJ4gkVC6NrvII8umztf0Ow",
-    channelThumbnail: "https://i.ytimg.com/vi/4xDzrJKXOOY/default.jpg",
-    verified: true,
-    isLive: true,
-    viewCount: "6200",
-    likeCount: "480000",
-    publishedAt: new Date().toISOString(),
-    duration: "AO VIVO",
-    thumbnail: "https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg",
-    description: "Transmissão ao vivo de synthwave 24 horas por dia.",
-  },
-  {
-    id: "21X5lGlDOfg",
-    title: "NASA Live: Official Stream of NASA TV",
-    channelTitle: "NASA",
-    channelId: "UCLA_DiR1FfKNvjuUpBHmylQ",
-    channelThumbnail: "https://i.ytimg.com/vi/21X5lGlDOfg/default.jpg",
-    verified: true,
-    isLive: true,
-    viewCount: "14500",
-    likeCount: "910000",
-    publishedAt: new Date().toISOString(),
-    duration: "AO VIVO",
-    thumbnail: "https://i.ytimg.com/vi/21X5lGlDOfg/hqdefault.jpg",
-    description: "Sinal oficial ao vivo da NASA TV.",
+    
   },
 ];
 
 const DEMO_VIDEOS = [
   ...DEMO_LIVE_VIDEOS,
   {
-    id: "dQw4w9WgXcQ",
-    title: "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
-    channelTitle: "Rick Astley",
-    channelId: "UCuAXFkgsw1L7xaCfnd5JJOw",
-    channelThumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg",
-    verified: true,
-    isLive: false,
-    viewCount: "1580000000",
-    likeCount: "18000000",
-    publishedAt: "2009-10-25T06:57:33Z",
-    duration: "3:33",
-    thumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-    description: "Exemplo de reprodução no player integrado do YouTube.",
-  },
-  {
-    id: "aqz-KE-bpKQ",
-    title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",
-    channelTitle: "Blender",
-    channelId: "UCSMOQeBJ2RAnuFungnQOxLg",
-    channelThumbnail: "https://i.ytimg.com/vi/aqz-KE-bpKQ/default.jpg",
-    verified: true,
-    isLive: false,
-    viewCount: "21500000",
-    likeCount: "430000",
-    publishedAt: "2014-11-10T10:00:00Z",
-    duration: "10:35",
-    thumbnail: "https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg",
-    description: "Animação oficial em alta definição para teste do player.",
-  },
-  {
-    id: "LXb3EKWsInQ",
-    title: "COSTA RICA IN 4K 60fps HDR (Ultra HD)",
-    channelTitle: "Jacob + Katie Schwarz",
-    channelId: "UCYq-iAOSZBSSFPucnF6h4tQ",
-    channelThumbnail: "https://i.ytimg.com/vi/LXb3EKWsInQ/default.jpg",
-    verified: true,
-    isLive: false,
-    viewCount: "112000000",
-    likeCount: "980000",
-    publishedAt: "2018-06-15T12:00:00Z",
-    duration: "5:14",
-    thumbnail: "https://i.ytimg.com/vi/LXb3EKWsInQ/hqdefault.jpg",
-    description: "Paisagens incríveis em 4K HDR.",
+    
   },
 ];
 
 const DEMO_COMMENTS = [
   {
-    id: "c1",
-    authorDisplayName: "@lucas_dev",
-    authorProfileImageUrl:
-      "https://ui-avatars.com/api/?name=Lucas+Dev&background=3ea6ff&color=000&bold=true",
-    textDisplay:
-      "As lives ao vivo com chat lateral e badge vermelha ficaram incríveis!",
-    likeCount: 142,
-    publishedAt: "2026-12-28T14:20:00Z",
-    replyCount: 3,
-  },
-  {
-    id: "c2",
-    authorDisplayName: "@mariana_silva",
-    authorProfileImageUrl:
-      "https://ui-avatars.com/api/?name=Mariana+Silva&background=e91e63&color=fff&bold=true",
-    textDisplay:
-      "Muito bom o layout dark mode sem Shorts e a velocidade do player.",
-    likeCount: 89,
-    publishedAt: "2026-12-29T09:10:00Z",
-    replyCount: 1,
+    
   },
 ];
 
