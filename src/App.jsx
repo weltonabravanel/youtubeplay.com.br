@@ -23,6 +23,7 @@ import {
   MoreVertical,
   CheckCircle2,
   ChevronRight,
+  ChevronLeft,
   History,
   ListVideo,
   PlaySquare,
@@ -44,6 +45,9 @@ import {
 } from "./api/youtubeApi";
 
 const CAMOUFLAGE_ORIGIN = "https://youtubeplay.com.br";
+const CREATORS_REFRESH_INTERVAL_MS = 60 * 60 * 1000; // 1 hora
+const CREATORS_STORAGE_KEY = "ytplay_instagram_creators_v2";
+const CREATORS_MAX_COUNT = 30;
 
 function buildCamouflagedUrl(videoId) {
   return `${CAMOUFLAGE_ORIGIN}/watch?v=${videoId}`;
@@ -188,6 +192,291 @@ function ChannelAvatar({ src, name = "?", size = 36, className = "channel-avatar
         <span>{initial}</span>
       )}
     </div>
+  );
+}
+
+const CREATORS_POOL_QUERIES = [
+  "maiores youtubers brasil 2027",
+  "podcasts populares brasil cortes",
+  "criadores de conteudo tecnologia brasil",
+  "streamers games brasil ao vivo",
+  "cantores sertanejo clipes oficiais",
+  "noticias ao vivo brasil hoje",
+  "humor comedia brasil youtube",
+  "futebol resenha canais brasil",
+];
+
+// Extrai até 30 criadores únicos a partir de uma lista de vídeos
+function extractUniqueCreators(videoList = []) {
+  const seen = new Set();
+  const creators = [];
+
+  for (const v of videoList) {
+    const channelId = v.channelId || v.channelTitle;
+    if (!channelId || seen.has(channelId)) continue;
+    seen.add(channelId);
+
+    const avatar = getVideoChannelAvatar(v) || v.thumbnail || "";
+    creators.push({
+      channelId: v.channelId || "",
+      channelTitle: v.channelTitle || "Criador",
+      avatar,
+      isLive: Boolean(v.isLive || v.duration === "AO VIVO"),
+      verified: Boolean(v.verified),
+      latestVideo: v,
+    });
+  }
+
+  return creators.slice(0, CREATORS_MAX_COUNT);
+}
+
+// Formata tempo restante para a próxima atualização de 1 hora
+function formatCountdown(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+// Barra de 30 círculos estilo Instagram Stories com atualização automática a cada 1 hora
+function CreatorsStoriesBar({
+  creators = [],
+  nextRefreshInMs = CREATORS_REFRESH_INTERVAL_MS,
+  onSelectCreator,
+}) {
+  const scrollRef = useRef(null);
+
+  if (!creators || creators.length === 0) return null;
+
+  const scrollByAmount = (direction) => {
+    if (!scrollRef.current) return;
+    scrollRef.current.scrollBy({
+      left: direction * 380,
+      behavior: "smooth",
+    });
+  };
+
+  return (
+    <section
+      className="creators-stories-section"
+      style={{
+        position: "relative",
+        margin: "12px 0 18px 0",
+        padding: "12px 0 14px 0",
+        borderBottom: "1px solid rgba(255,255,255,0.08)",
+      }}
+      aria-label="30 Criadores em destaque"
+    >
+      <style>{`
+        .creators-stories-track::-webkit-scrollbar {
+          display: none;
+        }
+        .creator-story-item:hover .creator-story-ring {
+          transform: scale(1.06);
+        }
+        .creator-story-ring {
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+      `}</style>
+
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: 10,
+          padding: "0 4px",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              color: "#f1f1f1",
+              letterSpacing: 0.2,
+            }}
+          >
+            Criadores em alta ({creators.length})
+          </span>
+          <span
+            style={{
+              fontSize: 11,
+              color: "#aaaaaa",
+              background: "rgba(255,255,255,0.07)",
+              padding: "2px 8px",
+              borderRadius: 999,
+            }}
+            title="Os criadores são renovados automaticamente a cada 1 hora"
+          >
+            Atualiza em {formatCountdown(nextRefreshInMs)}
+          </span>
+        </div>
+
+        <div style={{ display: "flex", gap: 6 }}>
+          <button
+            type="button"
+            onClick={() => scrollByAmount(-1)}
+            aria-label="Rolar para a esquerda"
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: "50%",
+              border: "1px solid rgba(255,255,255,0.16)",
+              background: "#212121",
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+            }}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollByAmount(1)}
+            aria-label="Rolar para a direita"
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: "50%",
+              border: "1px solid rgba(255,255,255,0.16)",
+              background: "#212121",
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+            }}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={scrollRef}
+        className="creators-stories-track"
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 16,
+          overflowX: "auto",
+          scrollbarWidth: "none",
+          padding: "4px 4px 2px 4px",
+        }}
+      >
+        {creators.map((creator, idx) => {
+          const ringGradient = creator.isLive
+            ? "linear-gradient(45deg, #ff0000, #ff4e45, #ff9900)"
+            : "linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)";
+
+          return (
+            <button
+              key={`${creator.channelId || creator.channelTitle}-${idx}`}
+              type="button"
+              className="creator-story-item"
+              onClick={() => onSelectCreator(creator)}
+              title={`${creator.channelTitle}${creator.isLive ? " (AO VIVO)" : ""}`}
+              style={{
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                cursor: "pointer",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 6,
+                width: 78,
+                minWidth: 78,
+                flexShrink: 0,
+              }}
+            >
+              <div
+                className="creator-story-ring"
+                style={{
+                  position: "relative",
+                  width: 70,
+                  height: 70,
+                  borderRadius: "50%",
+                  padding: 3,
+                  background: ringGradient,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxShadow: creator.isLive
+                    ? "0 0 12px rgba(255, 78, 69, 0.45)"
+                    : "none",
+                }}
+              >
+                <div
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    borderRadius: "50%",
+                    padding: 2,
+                    background: "#0f0f0f",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <ChannelAvatar
+                    src={creator.avatar}
+                    name={creator.channelTitle}
+                    size={60}
+                    className="channel-avatar"
+                  />
+                </div>
+
+                {creator.isLive && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      bottom: -4,
+                      left: "50%",
+                      transform: "translateX(-50%)",
+                      background: "#ff0000",
+                      color: "#fff",
+                      fontSize: 9,
+                      fontWeight: 700,
+                      padding: "1px 6px",
+                      borderRadius: 4,
+                      border: "2px solid #0f0f0f",
+                      letterSpacing: 0.4,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    AO VIVO
+                  </span>
+                )}
+              </div>
+
+              <span
+                style={{
+                  fontSize: 12,
+                  color: "#e0e0e0",
+                  maxWidth: 76,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 2,
+                  marginTop: creator.isLive ? 2 : 0,
+                }}
+              >
+                {creator.channelTitle}
+                {creator.verified && (
+                  <CheckCircle2 size={11} color="#aaaaaa" style={{ flexShrink: 0 }} />
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -436,6 +725,10 @@ export default function App() {
   const [usingDemo, setUsingDemo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Estado dos 30 círculos estilo Instagram (criadores atualizados a cada 1 hora)
+  const [creators, setCreators] = useState([]);
+  const [nextRefreshInMs, setNextRefreshInMs] = useState(CREATORS_REFRESH_INTERVAL_MS);
+
   // Cache de comerciais por categoria vindos do youtube.com.br
   const [adPoolsByCategory, setAdPoolsByCategory] = useState({
     Tudo: DEMO_BR_ADS,
@@ -465,11 +758,113 @@ export default function App() {
     updateSocialMetaTags(selectedVideo);
   }, [selectedVideo]);
 
+  // Carrega e renova a lista de 30 criadores a cada 1 hora (persistido em localStorage)
+  async function loadRotatingCreators(forceRefresh = false) {
+    const now = Date.now();
+
+    if (!forceRefresh && typeof window !== "undefined") {
+      try {
+        const cachedRaw = window.localStorage.getItem(CREATORS_STORAGE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          const age = now - (cached.updatedAt || 0);
+          if (
+            Array.isArray(cached.creators) &&
+            cached.creators.length > 0 &&
+            age < CREATORS_REFRESH_INTERVAL_MS
+          ) {
+            setCreators(cached.creators.slice(0, CREATORS_MAX_COUNT));
+            setNextRefreshInMs(CREATORS_REFRESH_INTERVAL_MS - age);
+            return;
+          }
+        }
+      } catch {
+        // Ignora erro de leitura no localStorage
+      }
+    }
+
+    const baseIndex = Math.floor(now / CREATORS_REFRESH_INTERVAL_MS) % CREATORS_POOL_QUERIES.length;
+    let combinedResults = [];
+    let freshCreators = [];
+
+    try {
+      // Busca em até 3 queries distintas para garantir 30 criadores únicos
+      for (let attempt = 0; attempt < 3 && freshCreators.length < CREATORS_MAX_COUNT; attempt++) {
+        const query = CREATORS_POOL_QUERIES[(baseIndex + attempt) % CREATORS_POOL_QUERIES.length];
+        const results = await searchVideos(query, 50);
+        if (Array.isArray(results) && results.length > 0) {
+          combinedResults = [...combinedResults, ...results];
+          freshCreators = extractUniqueCreators(combinedResults);
+        }
+      }
+    } catch {
+      freshCreators = extractUniqueCreators(combinedResults);
+    }
+
+    if (freshCreators.length === 0) {
+      freshCreators = extractUniqueCreators(videos.length > 0 ? videos : DEMO_VIDEOS);
+    }
+
+    // Embaralha para variar a ordem exibida
+    const shuffled = [...freshCreators].sort(() => Math.random() - 0.5).slice(0, CREATORS_MAX_COUNT);
+
+    setCreators(shuffled);
+    setNextRefreshInMs(CREATORS_REFRESH_INTERVAL_MS);
+
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          CREATORS_STORAGE_KEY,
+          JSON.stringify({ updatedAt: now, creators: shuffled })
+        );
+      } catch {
+        // Ignora erro de quota no localStorage
+      }
+    }
+  }
+
+  // Inicializa os círculos de criadores e agenda renovação a cada 1 hora
+  useEffect(() => {
+    loadRotatingCreators(false);
+
+    const countdownInterval = setInterval(() => {
+      setNextRefreshInMs((prev) => {
+        if (prev <= 1000) {
+          loadRotatingCreators(true);
+          return CREATORS_REFRESH_INTERVAL_MS;
+        }
+        return prev - 1000;
+      });
+    }, 1000);
+
+    return () => clearInterval(countdownInterval);
+  }, []);
+
+  // Garante que, se os vídeos carregarem antes da API de criadores, os círculos não fiquem vazios
+  useEffect(() => {
+    if (creators.length < CREATORS_MAX_COUNT && videos.length > 0) {
+      setCreators((prev) =>
+        extractUniqueCreators([...prev, ...videos])
+      );
+    }
+  }, [videos, creators.length]);
+
+  // Ao clicar em um círculo de criador, abre o vídeo/live dele ou pesquisa pelo canal
+  function handleSelectCreator(creator) {
+    if (!creator) return;
+    if (creator.latestVideo && creator.latestVideo.id) {
+      selectVideoWithAd(creator.latestVideo);
+      return;
+    }
+    setActiveCategory("");
+    setSearchTerm(creator.channelTitle);
+    handleSearch(creator.channelTitle);
+  }
+
   // Busca comerciais aleatórios do youtube.com.br para uma categoria específica
   async function loadBrazilianAds(category = "Tudo") {
     const targetCategory = CATEGORY_AD_QUERIES[category] ? category : "Tudo";
 
-    // Evita requisições duplicadas simultâneas para a mesma categoria
     if (adLoadingRef.current[targetCategory]) {
       return adPoolsByCategory[targetCategory] || DEMO_BR_ADS;
     }
@@ -493,7 +888,6 @@ export default function App() {
           ctaUrl: buildCamouflagedUrl(item.id),
         }));
 
-        // Embaralha para garantir aleatoriedade
         const shuffled = [...formattedAds].sort(() => Math.random() - 0.5);
 
         setAdPoolsByCategory((prev) => ({
@@ -515,7 +909,6 @@ export default function App() {
     return adPoolsByCategory[targetCategory] || DEMO_BR_ADS;
   }
 
-  // Seleciona um comercial aleatório da categoria atual (ou geral) sem repetir o próprio vídeo
   function pickRandomAd(category, excludeVideoId) {
     const targetCategory = CATEGORY_AD_QUERIES[category] ? category : "Tudo";
     const categoryPool = adPoolsByCategory[targetCategory];
@@ -533,7 +926,6 @@ export default function App() {
 
   async function startAdForVideo(video, categoryOverride) {
     const targetCategory = categoryOverride || activeCategory || "Tudo";
-    // Se ainda não temos comerciais carregados para essa categoria, carrega em paralelo
     if (!adPoolsByCategory[targetCategory] || adPoolsByCategory[targetCategory].length === 0) {
       loadBrazilianAds(targetCategory);
     }
@@ -756,7 +1148,6 @@ export default function App() {
       return;
     }
 
-    // Pré-carrega comerciais específicos da categoria selecionada
     if (CATEGORY_AD_QUERIES[cleanQuery]) {
       loadBrazilianAds(cleanQuery);
     }
@@ -1118,17 +1509,26 @@ export default function App() {
 
         <main className={`content ${sidebarOpen ? "" : "sidebar-mini"}`}>
           {!selectedVideo && (
-            <div className="chips-bar">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  className={`chip ${activeCategory === cat ? "active" : ""}`}
-                  onClick={() => onSelectCategory(cat)}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="chips-bar">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    className={`chip ${activeCategory === cat ? "active" : ""}`}
+                    onClick={() => onSelectCategory(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              {/* 30 círculos estilo Instagram com fotos de perfil dos criadores (atualiza a cada 1 hora) */}
+              <CreatorsStoriesBar
+                creators={creators}
+                nextRefreshInMs={nextRefreshInMs}
+                onSelectCreator={handleSelectCreator}
+              />
+            </>
           )}
 
           {usingDemo && !selectedVideo && (
