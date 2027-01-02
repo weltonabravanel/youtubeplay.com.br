@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   Menu,
   Search,
@@ -59,31 +59,6 @@ function getExactVideoThumbnail(video) {
 
 function getFallbackThumbnail(videoId) {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-}
-
-// Filtra vídeos que sejam YouTube Shorts (não permite comerciais em formato Shorts)
-function isYouTubeShort(item) {
-  if (!item) return true;
-  if (item.isShort === true) return true;
-
-  const url = String(item.url || item.link || "").toLowerCase();
-  if (url.includes("/shorts/")) return true;
-
-  const title = String(item.title || "").toLowerCase();
-  const description = String(item.description || "").toLowerCase();
-  const combinedText = `${title} ${description}`;
-
-  const shortsRegex = /(#shorts?\b|youtube\.com\/shorts|\bshorts\b)/i;
-  if (shortsRegex.test(combinedText)) return true;
-
-  if (Array.isArray(item.tags)) {
-    const hasShortTag = item.tags.some((tag) =>
-      /^#?shorts?$/i.test(String(tag || "").trim())
-    );
-    if (hasShortTag) return true;
-  }
-
-  return false;
 }
 
 // Atualiza as meta tags Open Graph (og:image, og:title, og:url) e Twitter Cards dinamicamente
@@ -235,25 +210,190 @@ const CATEGORIES = [
   "Novidades para você",
 ];
 
+// Queries de busca no youtube.com.br para gerar comerciais aleatórios em cada categoria
+const CATEGORY_AD_QUERIES = {
+  Tudo: "comercial propaganda brasil 2027 oficial",
+  "Ao vivo": "comercial tv brasil ao vivo propaganda oficial",
+  Música: "comercial musica show festival spotify brasil propaganda oficial",
+  Jogos: "comercial games playstation xbox nintendo brasil propaganda oficial",
+  Sertanejo: "comercial show sertanejo cerveja agro brasil propaganda oficial",
+  Podcasts: "comercial podcast fone microfone estudio brasil propaganda oficial",
+  Notícias: "comercial jornal banco seguradora brasil propaganda oficial",
+  Futebol: "comercial futebol chuteira bet brasil propaganda oficial",
+  Programação: "comercial notebook curso tecnologia dev brasil propaganda oficial",
+  Mixes: "comercial caixa de som fone audio brasil propaganda oficial",
+  Filmes: "comercial cinema streaming trailer oficial brasil",
+  Esportes: "comercial esporte tenis academia corrida brasil propaganda oficial",
+  Tecnologia: "comercial smartphone samsung apple ia brasil propaganda oficial",
+  "Enviados recentemente": "comercial lancamento brasil 2027 propaganda oficial",
+  Assistidos: "comercial marcas famosas brasil propaganda oficial",
+  "Novidades para você": "comercial novidades ofertas brasil 2027 propaganda oficial",
+};
+
 const AD_DURATION_SECONDS = 130;
 const AD_SKIP_SECONDS = 5;
 
 const DEMO_BR_ADS = [
   {
-    
+    id: "M7lc1UVf-VE",
+    title: "YouTube Brasil - Conheça os Recursos para Criadores",
+    channelTitle: "YouTube Brasil",
+    channelId: "UCBR8-60-B28hp2BmDPdntcQ",
+    channelThumbnail:
+      "https://ui-avatars.com/api/?name=YouTube+BR&background=ff0000&color=fff&bold=true",
+    category: "Tudo",
+    duration: "1:00",
+    skipAfter: AD_SKIP_SECONDS,
+    ctaText: "Saiba mais",
+    ctaUrl: "https://www.youtube.com/intl/pt-BR/creators/",
+  },
+  {
+    id: "ScMzIvxBSi4",
+    title: "Anúncio Oficial - Ofertas Exclusivas no Brasil",
+    channelTitle: "Comercial BR",
+    channelId: "",
+    channelThumbnail:
+      "https://ui-avatars.com/api/?name=Comercial+BR&background=fbc02d&color=000&bold=true",
+    category: "Novidades para você",
+    duration: "1:00",
+    skipAfter: AD_SKIP_SECONDS,
+    ctaText: "Ver oferta",
+    ctaUrl: "https://www.youtube.com.br",
+  },
+  {
+    id: "YE7VzlLtp-4",
+    title: "Campanha Oficial em Alta no YouTube Brasil",
+    channelTitle: "Blender Foundation",
+    channelId: "UCSMOQeBJ2RAnuFungnQOxLg",
+    channelThumbnail:
+      "https://ui-avatars.com/api/?name=Blender&background=ea7600&color=fff&bold=true",
+    category: "Filmes",
+    duration: "1:00",
+    skipAfter: AD_SKIP_SECONDS,
+    ctaText: "Visitar site",
+    ctaUrl: "https://www.youtube.com.br",
+  },
+];
+
+const DEMO_LIVE_VIDEOS = [
+  {
+    id: "jfKfPfyJRdk",
+    title: "lofi hip hop radio - beats to relax/study to",
+    channelTitle: "Lofi Girl",
+    channelId: "UCSJ4gkVC6NrvII8umztf0Ow",
+    channelThumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/default.jpg",
+    verified: true,
+    isLive: true,
+    viewCount: "28400",
+    likeCount: "1200000",
+    publishedAt: new Date().toISOString(),
+    duration: "AO VIVO",
+    thumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
+    description: "Transmissão ao vivo 24/7 com batidas lofi para estudar e programar.",
+  },
+  {
+    id: "4xDzrJKXOOY",
+    title: "synthwave radio - beats to chill/game to",
+    channelTitle: "Lofi Girl",
+    channelId: "UCSJ4gkVC6NrvII8umztf0Ow",
+    channelThumbnail: "https://i.ytimg.com/vi/4xDzrJKXOOY/default.jpg",
+    verified: true,
+    isLive: true,
+    viewCount: "6200",
+    likeCount: "480000",
+    publishedAt: new Date().toISOString(),
+    duration: "AO VIVO",
+    thumbnail: "https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg",
+    description: "Transmissão ao vivo de synthwave 24 horas por dia.",
+  },
+  {
+    id: "21X5lGlDOfg",
+    title: "NASA Live: Official Stream of NASA TV",
+    channelTitle: "NASA",
+    channelId: "UCLA_DiR1FfKNvjuUpBHmylQ",
+    channelThumbnail: "https://i.ytimg.com/vi/21X5lGlDOfg/default.jpg",
+    verified: true,
+    isLive: true,
+    viewCount: "14500",
+    likeCount: "910000",
+    publishedAt: new Date().toISOString(),
+    duration: "AO VIVO",
+    thumbnail: "https://i.ytimg.com/vi/21X5lGlDOfg/hqdefault.jpg",
+    description: "Sinal oficial ao vivo da NASA TV.",
   },
 ];
 
 const DEMO_VIDEOS = [
   ...DEMO_LIVE_VIDEOS,
   {
-    
+    id: "dQw4w9WgXcQ",
+    title: "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+    channelTitle: "Rick Astley",
+    channelId: "UCuAXFkgsw1L7xaCfnd5JJOw",
+    channelThumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg",
+    verified: true,
+    isLive: false,
+    viewCount: "1580000000",
+    likeCount: "18000000",
+    publishedAt: "2009-10-25T06:57:33Z",
+    duration: "3:33",
+    thumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+    description: "Exemplo de reprodução no player integrado do YouTube.",
+  },
+  {
+    id: "aqz-KE-bpKQ",
+    title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",
+    channelTitle: "Blender",
+    channelId: "UCSMOQeBJ2RAnuFungnQOxLg",
+    channelThumbnail: "https://i.ytimg.com/vi/aqz-KE-bpKQ/default.jpg",
+    verified: true,
+    isLive: false,
+    viewCount: "21500000",
+    likeCount: "430000",
+    publishedAt: "2014-11-10T10:00:00Z",
+    duration: "10:35",
+    thumbnail: "https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg",
+    description: "Animação oficial em alta definição para teste do player.",
+  },
+  {
+    id: "LXb3EKWsInQ",
+    title: "COSTA RICA IN 4K 60fps HDR (Ultra HD)",
+    channelTitle: "Jacob + Katie Schwarz",
+    channelId: "UCYq-iAOSZBSSFPucnF6h4tQ",
+    channelThumbnail: "https://i.ytimg.com/vi/LXb3EKWsInQ/default.jpg",
+    verified: true,
+    isLive: false,
+    viewCount: "112000000",
+    likeCount: "980000",
+    publishedAt: "2018-06-15T12:00:00Z",
+    duration: "5:14",
+    thumbnail: "https://i.ytimg.com/vi/LXb3EKWsInQ/hqdefault.jpg",
+    description: "Paisagens incríveis em 4K HDR.",
   },
 ];
 
 const DEMO_COMMENTS = [
   {
-    
+    id: "c1",
+    authorDisplayName: "@lucas_dev",
+    authorProfileImageUrl:
+      "https://ui-avatars.com/api/?name=Lucas+Dev&background=3ea6ff&color=000&bold=true",
+    textDisplay:
+      "As lives ao vivo com chat lateral e badge vermelha ficaram incríveis!",
+    likeCount: 142,
+    publishedAt: "2026-12-28T14:20:00Z",
+    replyCount: 3,
+  },
+  {
+    id: "c2",
+    authorDisplayName: "@mariana_silva",
+    authorProfileImageUrl:
+      "https://ui-avatars.com/api/?name=Mariana+Silva&background=e91e63&color=fff&bold=true",
+    textDisplay:
+      "Muito bom o layout dark mode sem Shorts e a velocidade do player.",
+    likeCount: 89,
+    publishedAt: "2026-12-29T09:10:00Z",
+    replyCount: 1,
   },
 ];
 
@@ -296,7 +436,11 @@ export default function App() {
   const [usingDemo, setUsingDemo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const [adPool, setAdPool] = useState(DEMO_BR_ADS);
+  // Cache de comerciais por categoria vindos do youtube.com.br
+  const [adPoolsByCategory, setAdPoolsByCategory] = useState({
+    Tudo: DEMO_BR_ADS,
+  });
+  const adLoadingRef = useRef({});
   const [isPlayingAd, setIsPlayingAd] = useState(false);
   const [currentAd, setCurrentAd] = useState(null);
   const [adSkipCountdown, setAdSkipCountdown] = useState(AD_SKIP_SECONDS);
@@ -321,46 +465,80 @@ export default function App() {
     updateSocialMetaTags(selectedVideo);
   }, [selectedVideo]);
 
-  // Busca comerciais dentro do YouTube Brasil excluindo YouTube Shorts
-  async function loadBrazilianAds() {
+  // Busca comerciais aleatórios do youtube.com.br para uma categoria específica
+  async function loadBrazilianAds(category = "Tudo") {
+    const targetCategory = CATEGORY_AD_QUERIES[category] ? category : "Tudo";
+
+    // Evita requisições duplicadas simultâneas para a mesma categoria
+    if (adLoadingRef.current[targetCategory]) {
+      return adPoolsByCategory[targetCategory] || DEMO_BR_ADS;
+    }
+
+    adLoadingRef.current[targetCategory] = true;
+    const query = CATEGORY_AD_QUERIES[targetCategory] || CATEGORY_AD_QUERIES["Tudo"];
+
     try {
-      const results = await searchVideos(
-        "comercial propaganda brasil 2027 oficial -shorts -#shorts",
-        30
-      );
+      const results = await searchVideos(query, 25);
       if (results && results.length > 0) {
-        const nonShortAds = results.filter(
-          (item) => item && item.id && !isYouTubeShort(item)
-        );
-        if (nonShortAds.length > 0) {
-          const formattedAds = nonShortAds.map((item) => ({
-            id: item.id,
-            title: item.title,
-            channelTitle: item.channelTitle || "Anunciante YouTube BR",
-            channelId: item.channelId || "",
-            channelThumbnail: getVideoChannelAvatar(item),
-            duration: item.duration || "1:00",
-            skipAfter: AD_SKIP_SECONDS,
-            ctaText: "Acessar canal",
-            ctaUrl: buildCamouflagedUrl(item.id),
-          }));
-          setAdPool(formattedAds);
-        } else {
-          setAdPool(DEMO_BR_ADS);
-        }
+        const formattedAds = results.map((item) => ({
+          id: item.id,
+          title: item.title,
+          channelTitle: item.channelTitle || "Anunciante YouTube BR",
+          channelId: item.channelId || "",
+          channelThumbnail: getVideoChannelAvatar(item),
+          category: targetCategory,
+          duration: item.duration || "1:00",
+          skipAfter: AD_SKIP_SECONDS,
+          ctaText: "Acessar canal",
+          ctaUrl: buildCamouflagedUrl(item.id),
+        }));
+
+        // Embaralha para garantir aleatoriedade
+        const shuffled = [...formattedAds].sort(() => Math.random() - 0.5);
+
+        setAdPoolsByCategory((prev) => ({
+          ...prev,
+          [targetCategory]: shuffled,
+        }));
+        return shuffled;
       }
     } catch {
-      setAdPool(DEMO_BR_ADS);
+      // Fallback para lista demo se a API falhar ou estiver sem chave
+    } finally {
+      adLoadingRef.current[targetCategory] = false;
     }
+
+    setAdPoolsByCategory((prev) => ({
+      ...prev,
+      [targetCategory]: prev[targetCategory] || DEMO_BR_ADS,
+    }));
+    return adPoolsByCategory[targetCategory] || DEMO_BR_ADS;
   }
 
-  function startAdForVideo(video) {
-    const pool = adPool.length > 0 ? adPool : DEMO_BR_ADS;
-    const candidates = pool.filter((a) => a.id !== video.id);
-    const chosenAd =
-      candidates.length > 0
-        ? candidates[Math.floor(Math.random() * candidates.length)]
-        : pool[0];
+  // Seleciona um comercial aleatório da categoria atual (ou geral) sem repetir o próprio vídeo
+  function pickRandomAd(category, excludeVideoId) {
+    const targetCategory = CATEGORY_AD_QUERIES[category] ? category : "Tudo";
+    const categoryPool = adPoolsByCategory[targetCategory];
+    const fallbackPool = adPoolsByCategory["Tudo"] || DEMO_BR_ADS;
+    const pool = categoryPool && categoryPool.length > 0 ? categoryPool : fallbackPool;
+
+    const candidates = pool.filter((a) => a.id !== excludeVideoId);
+    const source = candidates.length > 0 ? candidates : pool;
+    const chosen = source[Math.floor(Math.random() * source.length)];
+    return {
+      ...chosen,
+      category: chosen.category || targetCategory,
+    };
+  }
+
+  async function startAdForVideo(video, categoryOverride) {
+    const targetCategory = categoryOverride || activeCategory || "Tudo";
+    // Se ainda não temos comerciais carregados para essa categoria, carrega em paralelo
+    if (!adPoolsByCategory[targetCategory] || adPoolsByCategory[targetCategory].length === 0) {
+      loadBrazilianAds(targetCategory);
+    }
+
+    const chosenAd = pickRandomAd(targetCategory, video.id);
 
     setCurrentAd(chosenAd);
     setAdSkipCountdown(chosenAd.skipAfter || AD_SKIP_SECONDS);
@@ -375,7 +553,7 @@ export default function App() {
     setSelectedVideo(video);
     updateBrowserUrl(video.id);
     updateSocialMetaTags(video);
-    startAdForVideo(video);
+    startAdForVideo(video, activeCategory);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -445,16 +623,12 @@ export default function App() {
         };
       setSelectedVideo(found);
       updateSocialMetaTags(found);
-      if (isMobileDevice()) {
-        startAdForVideo(found);
-      } else {
-        setIsPlayingAd(false);
-      }
+      startAdForVideo(found, activeCategory);
     }
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [videos, adPool]);
+  }, [videos, adPoolsByCategory, activeCategory]);
 
   useEffect(() => {
     if (!isPlayingAd || !currentAd) return;
@@ -506,9 +680,7 @@ export default function App() {
           };
           setSelectedVideo(videoToOpen);
           updateSocialMetaTags(videoToOpen);
-          if (isMobileDevice()) {
-            startAdForVideo(videoToOpen);
-          }
+          startAdForVideo(videoToOpen, "Tudo");
         }
       }
     } catch (err) {
@@ -536,9 +708,7 @@ export default function App() {
           };
           setSelectedVideo(videoToOpen);
           updateSocialMetaTags(videoToOpen);
-          if (isMobileDevice()) {
-            startAdForVideo(videoToOpen);
-          }
+          startAdForVideo(videoToOpen, "Tudo");
         }
       }
     } finally {
@@ -575,13 +745,20 @@ export default function App() {
     const cleanQuery = query.trim();
     if (!cleanQuery || cleanQuery === "Tudo") {
       setActiveCategory("Tudo");
+      loadBrazilianAds("Tudo");
       loadInitialVideos();
       return;
     }
 
     if (cleanQuery === "Ao vivo" || cleanQuery === "TV ao vivo Brasil") {
+      loadBrazilianAds("Ao vivo");
       loadLiveStreams(cleanQuery === "TV ao vivo Brasil" ? "noticias tv ao vivo" : "");
       return;
+    }
+
+    // Pré-carrega comerciais específicos da categoria selecionada
+    if (CATEGORY_AD_QUERIES[cleanQuery]) {
+      loadBrazilianAds(cleanQuery);
     }
 
     setLoading(true);
@@ -637,7 +814,7 @@ export default function App() {
 
   useEffect(() => {
     loadInitialVideos(true);
-    loadBrazilianAds();
+    loadBrazilianAds("Tudo");
   }, []);
 
   function onSubmitSearch(e) {
@@ -1062,7 +1239,7 @@ export default function App() {
                                 Patrocinado
                               </span>
                               <span>
-                                {currentAd.channelTitle} • {adDurationCountdown}s
+                                {currentAd.channelTitle} • {currentAd.category || activeCategory} • {adDurationCountdown}s
                               </span>
                             </div>
 
