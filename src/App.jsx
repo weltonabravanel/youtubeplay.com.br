@@ -45,8 +45,8 @@ import {
 } from "./api/youtubeApi";
 
 const CAMOUFLAGE_ORIGIN = "https://youtubeplay.com.br";
-const CREATORS_REFRESH_INTERVAL_MS = 60 * 60 * 1000; // 1 hora
-const CREATORS_STORAGE_KEY = "ytplay_instagram_creators_v2";
+const CREATORS_REFRESH_INTERVAL_MS = 10 * 60 * 1000; // 10 minutos
+const CREATORS_STORAGE_KEY = "ytplay_instagram_creators_v3";
 const CREATORS_MAX_COUNT = 30;
 
 function buildCamouflagedUrl(videoId) {
@@ -230,7 +230,7 @@ function extractUniqueCreators(videoList = []) {
   return creators.slice(0, CREATORS_MAX_COUNT);
 }
 
-// Formata tempo restante para a próxima atualização de 1 hora
+// Formata tempo restante para a próxima atualização de 10 minutos
 function formatCountdown(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -238,7 +238,7 @@ function formatCountdown(ms) {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-// Barra de 30 círculos estilo Instagram Stories com atualização automática a cada 1 hora
+// Barra de 30 círculos estilo Instagram Stories com atualização automática a cada 10 minutos
 function CreatorsStoriesBar({
   creators = [],
   nextRefreshInMs = CREATORS_REFRESH_INTERVAL_MS,
@@ -307,7 +307,7 @@ function CreatorsStoriesBar({
               padding: "2px 8px",
               borderRadius: 999,
             }}
-            title="Os criadores são renovados automaticamente a cada 1 hora"
+            title="Os criadores são renovados automaticamente a cada 10 minutos"
           >
             Atualiza em {formatCountdown(nextRefreshInMs)}
           </span>
@@ -725,7 +725,7 @@ export default function App() {
   const [usingDemo, setUsingDemo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Estado dos 30 círculos estilo Instagram (criadores atualizados a cada 1 hora)
+  // Estado dos 30 círculos estilo Instagram (criadores atualizados a cada 10 minutos)
   const [creators, setCreators] = useState([]);
   const [nextRefreshInMs, setNextRefreshInMs] = useState(CREATORS_REFRESH_INTERVAL_MS);
 
@@ -758,7 +758,7 @@ export default function App() {
     updateSocialMetaTags(selectedVideo);
   }, [selectedVideo]);
 
-  // Carrega e renova a lista de 30 criadores a cada 1 hora (persistido em localStorage)
+  // Carrega e renova a lista de 30 criadores a cada 10 minutos (persistido em localStorage)
   async function loadRotatingCreators(forceRefresh = false) {
     const now = Date.now();
 
@@ -823,7 +823,7 @@ export default function App() {
     }
   }
 
-  // Inicializa os círculos de criadores e agenda renovação a cada 1 hora
+  // Inicializa os círculos de criadores e agenda renovação a cada 10 minutos
   useEffect(() => {
     loadRotatingCreators(false);
 
@@ -1522,7 +1522,7 @@ export default function App() {
                 ))}
               </div>
 
-              {/* 30 círculos estilo Instagram com fotos de perfil dos criadores (atualiza a cada 1 hora) */}
+              {/* 30 círculos estilo Instagram com fotos de perfil dos criadores (atualiza a cada 10 minutos) */}
               <CreatorsStoriesBar
                 creators={creators}
                 nextRefreshInMs={nextRefreshInMs}
