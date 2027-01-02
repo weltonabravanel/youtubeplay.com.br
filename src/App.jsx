@@ -61,6 +61,31 @@ function getFallbackThumbnail(videoId) {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 }
 
+// Filtra vídeos que sejam YouTube Shorts (não permite comerciais em formato Shorts)
+function isYouTubeShort(item) {
+  if (!item) return true;
+  if (item.isShort === true) return true;
+
+  const url = String(item.url || item.link || "").toLowerCase();
+  if (url.includes("/shorts/")) return true;
+
+  const title = String(item.title || "").toLowerCase();
+  const description = String(item.description || "").toLowerCase();
+  const combinedText = `${title} ${description}`;
+
+  const shortsRegex = /(#shorts?\b|youtube\.com\/shorts|\bshorts\b)/i;
+  if (shortsRegex.test(combinedText)) return true;
+
+  if (Array.isArray(item.tags)) {
+    const hasShortTag = item.tags.some((tag) =>
+      /^#?shorts?$/i.test(String(tag || "").trim())
+    );
+    if (hasShortTag) return true;
+  }
+
+  return false;
+}
+
 // Atualiza as meta tags Open Graph (og:image, og:title, og:url) e Twitter Cards dinamicamente
 function updateSocialMetaTags(video) {
   if (typeof document === "undefined") return;
@@ -438,22 +463,33 @@ export default function App() {
     updateSocialMetaTags(selectedVideo);
   }, [selectedVideo]);
 
+  // Busca comerciais dentro do YouTube Brasil excluindo YouTube Shorts
   async function loadBrazilianAds() {
     try {
-      const results = await searchVideos("comercial propaganda brasil 2027 oficial", 30);
+      const results = await searchVideos(
+        "comercial propaganda brasil 2027 oficial -shorts -#shorts",
+        30
+      );
       if (results && results.length > 0) {
-        const formattedAds = results.map((item) => ({
-          id: item.id,
-          title: item.title,
-          channelTitle: item.channelTitle || "Anunciante YouTube BR",
-          channelId: item.channelId || "",
-          channelThumbnail: getVideoChannelAvatar(item),
-          duration: item.duration || "1:00",
-          skipAfter: AD_SKIP_SECONDS,
-          ctaText: "Acessar canal",
-          ctaUrl: buildCamouflagedUrl(item.id),
-        }));
-        setAdPool(formattedAds);
+        const nonShortAds = results.filter(
+          (item) => item && item.id && !isYouTubeShort(item)
+        );
+        if (nonShortAds.length > 0) {
+          const formattedAds = nonShortAds.map((item) => ({
+            id: item.id,
+            title: item.title,
+            channelTitle: item.channelTitle || "Anunciante YouTube BR",
+            channelId: item.channelId || "",
+            channelThumbnail: getVideoChannelAvatar(item),
+            duration: item.duration || "1:00",
+            skipAfter: AD_SKIP_SECONDS,
+            ctaText: "Acessar canal",
+            ctaUrl: buildCamouflagedUrl(item.id),
+          }));
+          setAdPool(formattedAds);
+        } else {
+          setAdPool(DEMO_BR_ADS);
+        }
       }
     } catch {
       setAdPool(DEMO_BR_ADS);
